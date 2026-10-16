@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Download } from 'lucide-react';
+import { Download, Trash2, Loader2, CheckSquare, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/utils/cn';
 import { RowActions } from '@/components/common/RowActions';
@@ -19,6 +19,14 @@ interface ImageSplitViewProps {
     currentMetadata: any;
     currentPreviewUrl: any;
     loading: boolean;
+    /** Multi-select state (string ids); the selection bar is shown above the table. */
+    checkedIds?: Set<string>;
+    onToggleChecked?: (id: string | number) => void;
+    onSelectAll?: () => void;
+    onClearChecked?: () => void;
+    onBatchDelete?: () => void;
+    onBatchDownload?: () => void;
+    batchAction?: 'delete' | 'download' | null;
 }
 
 export const ImageSplitView = ({
@@ -30,8 +38,26 @@ export const ImageSplitView = ({
     onDownloadClick,
     currentMetadata,
     currentPreviewUrl,
-    loading
+    loading,
+    checkedIds,
+    onToggleChecked,
+    onSelectAll,
+    onClearChecked,
+    onBatchDelete,
+    onBatchDownload,
+    batchAction = null,
 }: ImageSplitViewProps) => {
+    const selectable = Boolean(checkedIds && onToggleChecked);
+    const renderCheckbox = useCallback((img: any) => (
+        <input
+            type="checkbox"
+            checked={Boolean(checkedIds?.has(String(img.id)))}
+            onChange={() => onToggleChecked?.(img.id)}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Select ${img.fileName || 'image'}`}
+            className="h-4 w-4 cursor-pointer accent-[var(--accent)]"
+        />
+    ), [checkedIds, onToggleChecked]);
     const formatSize = (bytes: number) => {
         if (!bytes) return '0 Bytes';
         const k = 1024;
@@ -54,6 +80,12 @@ export const ImageSplitView = ({
     const handleDownload = (img: any) => onDownloadClick(img.id, img.fileName, img.originalUrl);
 
     const columns = [
+        ...(selectable ? [{
+            header: '',
+            preventRowClick: true,
+            className: 'w-[44px] px-3 text-center',
+            render: (img: any) => renderCheckbox(img),
+        }] : []),
         {
             header: 'Preview',
             accessorKey: 'id',
@@ -146,6 +178,11 @@ export const ImageSplitView = ({
                     "absolute left-2 w-1 h-8 rounded-r-md transition-all duration-300",
                     isSelected ? "bg-[var(--accent)] opacity-100" : "opacity-0"
                 )} />
+                {selectable && (
+                    <div className="ml-1 shrink-0 flex items-center" onClick={(e) => e.stopPropagation()}>
+                        {renderCheckbox(img)}
+                    </div>
+                )}
                 <div className="w-11 h-11 rounded-lg bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 overflow-hidden shadow-sm shrink-0 ml-1">
                     <img
                         src={getThumbnailSrc(img)}
@@ -181,7 +218,7 @@ export const ImageSplitView = ({
                 </button>
             </div>
         );
-    }, [onDownloadClick]);
+    }, [onDownloadClick, selectable, renderCheckbox]);
 
     const renderDetailsPanel = useCallback((image: any, activeTab: string, _dirtyState: any) => {
         if (activeTab === TABS.DETAILS.id) {
@@ -200,6 +237,56 @@ export const ImageSplitView = ({
         }
         return null;
     }, [currentMetadata, currentPreviewUrl, onDownloadClick]);
+
+    const total = (images || []).length;
+    const checkedCount = checkedIds?.size || 0;
+    const allChecked = total > 0 && checkedCount === total;
+    const busy = batchAction != null;
+    const toolbarBtn = 'flex items-center justify-center gap-1.5 text-[13px] font-medium px-3 py-1.5 rounded-lg whitespace-nowrap transition-all border border-slate-200 bg-white text-slate-700 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-300 hover:border-[var(--accent)] hover:text-[var(--accent)] hover:bg-[var(--accent-light)] disabled:opacity-50 disabled:pointer-events-none';
+
+    const renderSelectionBar = () => {
+        if (!selectable || total === 0) return null;
+        return (
+            <div className={cn(
+                'flex flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px]',
+                checkedCount > 0
+                    ? 'border-[var(--accent)] bg-[var(--accent-light)]'
+                    : 'border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-900'
+            )}>
+                <span className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                    <CheckSquare size={14} className={checkedCount > 0 ? 'text-[var(--accent)]' : 'text-slate-400'} />
+                    {checkedCount > 0 ? `${checkedCount} of ${total} selected` : 'Select images for bulk actions'}
+                </span>
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
+                    {!allChecked && (
+                        <button type="button" className={toolbarBtn} onClick={onSelectAll} disabled={busy}>
+                            Select all ({total})
+                        </button>
+                    )}
+                    {checkedCount > 0 && (
+                        <>
+                            <button type="button" className={toolbarBtn} onClick={onClearChecked} disabled={busy}>
+                                <X size={13} /> Clear
+                            </button>
+                            <button type="button" className={toolbarBtn} onClick={onBatchDownload} disabled={busy}>
+                                {batchAction === 'download' ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+                                Download selected (.zip)
+                            </button>
+                            <button
+                                type="button"
+                                onClick={onBatchDelete}
+                                disabled={busy}
+                                className="flex items-center justify-center gap-1.5 text-[13px] font-medium px-3 py-1.5 rounded-lg whitespace-nowrap transition-all border border-red-200 bg-white text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:bg-gray-900 dark:text-red-400 dark:hover:bg-red-900/20 disabled:opacity-50 disabled:pointer-events-none"
+                            >
+                                {batchAction === 'delete' ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                                Delete selected
+                            </button>
+                        </>
+                    )}
+                </div>
+            </div>
+        );
+    };
 
     const customFilter = useCallback((img: any, activeFilters: Record<string, string[]>) => {
         let matchType = true;
@@ -255,6 +342,7 @@ export const ImageSplitView = ({
             customFilter={customFilter as any}
             customSearch={customSearch as any}
             onAdd={onUploadClick}
+            renderStatsRow={selectable ? renderSelectionBar : undefined}
         />
     );
 };

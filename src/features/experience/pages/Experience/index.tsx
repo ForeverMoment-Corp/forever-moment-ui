@@ -31,6 +31,8 @@ import {
     toggleExperienceLocation,
     getExperiencePromotions,
     togglePromotion,
+    getExperiencesBySubCategory,
+    getExperienceBySlug,
 } from '@/features/experience/store/actions';
 import { getImages } from '@/features/images/store/actions';
 import { getSubCategoryData } from '@/features/subCategory/store/actions';
@@ -104,6 +106,8 @@ const mapDispatchToProps = {
     getPromotionsData,
     getExperiencePromotions,
     togglePromotion,
+    getExperiencesBySubCategory,
+    getExperienceBySlug,
 };
 
 export default connect(mapStateToProps, mapDispatchToProps)(Experience);

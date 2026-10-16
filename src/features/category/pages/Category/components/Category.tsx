@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Modal } from '@/components/common/Modal';
-import { CategoryForm } from './CategoryForm';
+import { CategoryForm, type CategoryFormData } from './CategoryForm';
 import { DeleteModal } from '@/components/common/DeleteModal';
 import { CategorySplitView } from './CategorySplitView';
 import toast from 'react-hot-toast';
@@ -88,7 +88,7 @@ const Category = ({
     const [editingId, setEditingId] = useState<number | null>(null);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [deleteId, setDeleteId] = useState<number | null>(null);
-    const [formData, setFormData] = useState({ name: '', description: '', isActive: true });
+    const [formData, setFormData] = useState({ name: '', description: '', slug: '', isActive: true });
 
     const [categories, setCategories] = useState<CategoryType[]>([]);
     const [selectedCategory, setSelectedCategory] = useState<CategoryType | null>(null);
@@ -180,27 +180,27 @@ const Category = ({
     const handleOpenModal = (category: CategoryType | null = null) => {
         if (category) {
             setEditingId(category.id);
-            setFormData({ name: category.name, description: category.description || '', isActive: category.isActive });
+            setFormData({ name: category.name, description: category.description || '', slug: category.slug || '', isActive: category.isActive });
         } else {
             setEditingId(null);
-            setFormData({ name: '', description: '', isActive: true });
+            setFormData({ name: '', description: '', slug: '', isActive: true });
         }
         setIsModalOpen(true);
     };
 
     const handleCloseModal = () => {
         setIsModalOpen(false);
-        setFormData({ name: '', description: '', isActive: true });
+        setFormData({ name: '', description: '', slug: '', isActive: true });
         setEditingId(null);
     };
 
-    const handleFormSubmit = async (submittedData: { name: string; description: string; isActive: boolean }) => {
+    const handleFormSubmit = async (submittedData: CategoryFormData) => {
         if (editingId) {
             const categoryToUpdate = data?.find((c: CategoryType) => c.id === editingId);
             updateCategory(editingId, {
                 name: submittedData.name,
                 description: submittedData.description,
-                slug: categoryToUpdate?.slug || "",
+                slug: submittedData.slug || categoryToUpdate?.slug || "",
                 icon: categoryToUpdate?.icon || "",
                 displayOrder: categoryToUpdate?.displayOrder || 0,
                 isActive: submittedData.isActive
@@ -213,6 +213,7 @@ const Category = ({
             createCategory({
                 name: submittedData.name,
                 description: submittedData.description,
+                slug: submittedData.slug,
                 displayOrder: nextOrder,
                 isActive: submittedData.isActive
             });
@@ -266,11 +267,14 @@ const Category = ({
                 title={editingId ? 'Edit Category' : 'Add Category'}
             >
                 <CategoryForm
+                    key={isModalOpen ? editingId ?? "new" : "closed"}
                     initialData={editingId ? formData : undefined}
                     onSubmit={handleFormSubmit}
                     onCancel={handleCloseModal}
                     submitLabel={editingId ? 'Update' : 'Save'}
                     isLoading={loading}
+                    existing={data || []}
+                    currentId={editingId}
                 />
             </Modal>
 

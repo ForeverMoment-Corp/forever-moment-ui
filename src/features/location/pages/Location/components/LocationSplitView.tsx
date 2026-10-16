@@ -1,4 +1,8 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { MapPin, X } from 'lucide-react';
+import { getLocationsByCity } from '@/features/location/store/actions';
+import type { RootState } from '@/store/store';
 import { LocationDetails } from './LocationDetails';
 import { Pincode } from './Pincode';
 import { LocationSubCategoryTab } from './LocationSubCategoryTab';
@@ -29,6 +33,66 @@ export const LocationSplitView = ({
     associateCategory,
     disassociateCategory
 }: any) => {
+    const dispatch = useDispatch<any>();
+    const { byCity, byCityFor, loadingByCity } = useSelector((state: RootState) => state.location);
+
+    /** Server-side city filter (GET /admin/locations/city/{city}); '' = all locations. */
+    const [cityFilter, setCityFilter] = useState('');
+
+    const cityOptions = useMemo(() => {
+        const seen = new Map<string, string>();
+        (locations || []).forEach((loc: any) => {
+            const city = (loc.city || '').trim();
+            if (city && !seen.has(city.toLowerCase())) seen.set(city.toLowerCase(), city);
+        });
+        return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+    }, [locations]);
+
+    // Re-query whenever the full list changes too, so edits/toggles show up in the filtered view.
+    useEffect(() => {
+        if (cityFilter) dispatch(getLocationsByCity(cityFilter));
+    }, [cityFilter, locations, dispatch]);
+
+    const cityActive = Boolean(cityFilter);
+    const cityRows: any[] = cityActive && byCityFor === cityFilter ? byCity : [];
+    const visibleLocations = cityActive ? cityRows : locations;
+
+    const renderStatsRow = useMemo(() => () => (
+        <div className="flex flex-wrap items-center gap-2 w-full">
+            <span className="flex items-center gap-1.5 text-[12px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                <MapPin size={14} /> City
+            </span>
+            <select
+                value={cityFilter}
+                onChange={(e) => setCityFilter(e.target.value)}
+                aria-label="Filter locations by city"
+                className={cn(
+                    'h-8 min-w-[180px] rounded-lg border border-slate-200 bg-white px-2.5 text-[13px] text-slate-700 outline-none transition-all',
+                    'focus:border-[var(--accent)] focus:ring-[3px] focus:ring-[var(--accent-ring)] dark:border-gray-700 dark:bg-gray-900 dark:text-slate-200',
+                    cityActive && 'border-[var(--accent)] text-[var(--accent)]'
+                )}
+            >
+                <option value="">All cities</option>
+                {cityOptions.map((city) => (
+                    <option key={city} value={city}>{city}</option>
+                ))}
+            </select>
+            {cityActive && (
+                <>
+                    <button
+                        type="button"
+                        onClick={() => setCityFilter('')}
+                        className="h-8 flex items-center gap-1.5 text-[13px] font-medium px-3 rounded-lg whitespace-nowrap transition-all border border-slate-200 bg-white text-slate-700 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-300 hover:border-[var(--accent)] hover:text-[var(--accent)] hover:bg-[var(--accent-light)]"
+                    >
+                        <X size={13} /> Clear
+                    </button>
+                    <span className="text-[12px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {loadingByCity ? 'Loading…' : `${cityRows.length} location${cityRows.length === 1 ? '' : 's'} · reordering disabled`}
+                    </span>
+                </>
+            )}
+        </div>
+    ), [cityFilter, cityOptions, cityActive, loadingByCity, cityRows.length]);
 
     useEffect(() => {
         if (selectedLocation?.id) {
@@ -206,15 +270,16 @@ export const LocationSplitView = ({
 
     return (
         <CrudSplitViewLayout
-            data={locations || []}
-            loading={loading}
+            data={visibleLocations || []}
+            loading={loading || (cityActive && loadingByCity)}
             resourceName="Location"
             resourceNamePlural="Locations"
             selectedItem={selectedLocation}
             onSelectItem={setSelectedLocation}
             columns={columns}
             keyExtractor={(item: any) => item.id}
-            onDragReorder={handleDragReorder}
+            onDragReorder={cityActive ? undefined : handleDragReorder}
+            renderStatsRow={renderStatsRow}
             renderListItem={renderListItem}
             tabs={[
                 { id: TABS.GENERAL.id, label: TABS.GENERAL.label },

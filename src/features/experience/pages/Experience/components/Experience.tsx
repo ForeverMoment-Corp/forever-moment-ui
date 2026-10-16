@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { ExperienceForm, type ExperiencePayload } from './ExperienceForm';
@@ -74,6 +74,8 @@ interface ExperienceProps {
     getPromotionsData: () => void;
     getExperiencePromotions: (experienceId: number) => Promise<any>;
     togglePromotion: (experienceId: number, couponId: number, isAssociate: boolean) => Promise<any>;
+    getExperiencesBySubCategory: (subCategoryId: number) => Promise<any[]>;
+    getExperienceBySlug: (slug: string) => Promise<any | null>;
 }
 
 const Experience = ({
@@ -134,6 +136,8 @@ const Experience = ({
     getPromotionsData,
     getExperiencePromotions,
     togglePromotion,
+    getExperiencesBySubCategory,
+    getExperienceBySlug,
 }: ExperienceProps) => {
 
     const [experiences, setExperiences] = useState<ExperienceType[]>([]);
@@ -142,6 +146,10 @@ const Experience = ({
     const [editingId, setEditingId] = useState<number | null>(null);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [deleteId, setDeleteId] = useState<number | null>(null);
+    // Server-side sub-category filter: null = all experiences (GET /admin/experiences).
+    const [subCategoryFilter, setSubCategoryFilter] = useState<number | null>(null);
+    const [subCategoryExperiences, setSubCategoryExperiences] = useState<ExperienceType[] | null>(null);
+    const [subCategoryLoading, setSubCategoryLoading] = useState(false);
 
     useEffect(() => {
         getExperienceData();
@@ -159,6 +167,32 @@ const Experience = ({
             setExperiences(data);
         }
     }, [data]);
+
+    // (Re)load the filtered list when the filter changes and whenever the full list is refreshed
+    // after a mutation (create/update/delete/toggle), so the filtered view stays current.
+    useEffect(() => {
+        if (subCategoryFilter == null) {
+            setSubCategoryExperiences(null);
+            return;
+        }
+        let cancelled = false;
+        setSubCategoryLoading(true);
+        getExperiencesBySubCategory(subCategoryFilter)
+            .then((list) => { if (!cancelled) setSubCategoryExperiences(Array.isArray(list) ? list : []); })
+            .catch((err: any) => {
+                if (cancelled) return;
+                setSubCategoryExperiences([]);
+                const status = err?.response?.status;
+                // 404/5xx are already toasted by the global HTTP interceptor.
+                if (!(status === 404 || status === 405 || status === 409 || status >= 500)) {
+                    toast.error(err?.response?.data?.message || 'Failed to load experiences for this sub-category');
+                }
+            })
+            .finally(() => { if (!cancelled) setSubCategoryLoading(false); });
+        return () => { cancelled = true; };
+    }, [subCategoryFilter, data, getExperiencesBySubCategory]);
+
+    const checkSlug = useCallback((slug: string) => getExperienceBySlug(slug), [getExperienceBySlug]);
 
     useEffect(() => {
         if (error) {
@@ -266,7 +300,9 @@ const Experience = ({
     return (
         <div className="experience-page-container w-full h-full flex flex-col">
             <ExperienceSplitView
-                experiences={experiences}
+                experiences={subCategoryFilter != null ? (subCategoryExperiences || []) : experiences}
+                subCategoryFilter={subCategoryFilter}
+                onSubCategoryFilterChange={setSubCategoryFilter}
                 handleOpenModal={handleOpenModal}
                 handleDeleteClick={handleDeleteClick}
                 selectedExperience={selectedExperience}
@@ -280,7 +316,7 @@ const Experience = ({
                         }
                     }
                 }}
-                loading={loading}
+                loading={loading || subCategoryLoading}
                 experienceDetail={selectedExperienceDetail}
                 inclusions={inclusions}
                 cancellationPolicies={cancellationPolicies}
@@ -288,7 +324,8 @@ const Experience = ({
                 toggleCancellationPolicy={toggleCancellationPolicy}
                 toggleInclusion={toggleInclusion}
                 updateExperience={updateExperience}
-                handleDragReorder={handleDragReorder}
+                // Positions are global, so drag reorder is only offered on the unfiltered list.
+                handleDragReorder={subCategoryFilter == null ? handleDragReorder : undefined}
                 locations={locations}
                 onAssociateLocation={onAssociateLocation}
                 onUpdateLocation={onUpdateLocation}
@@ -361,6 +398,8 @@ const Experience = ({
                     onSubmit={handleFormSubmit}
                     isLoading={loading}
                     subCategories={subCategories}
+                    experienceId={editingId}
+                    checkSlug={checkSlug}
                 />
             </Modal>
 

@@ -100,8 +100,30 @@ export const deleteImageApi = async (id: string) => {
     return await axios.delete(`/admin/images/${id}`);
 };
 
+/**
+ * GET /admin/images/{id}. Note: the deployed API documents this as the image *record* (JSON),
+ * not the file — use `downloadImageFileApi` for the binary. Kept for backwards compatibility.
+ */
 export const downloadImageApi = async (id: string) => {
     return await axios.get(`/admin/images/${id}`, { responseType: 'blob' });
+};
+
+/** GET /admin/images/{id}/download — streams the stored file (binary). */
+export const downloadImageFileApi = async (id: string | number) => {
+    return await axios.get(`/admin/images/${id}/download`, { responseType: 'blob' });
+};
+
+/** DELETE /admin/images/batch — body is the list of media ids. */
+export const batchDeleteImagesApi = async (ids: Array<string | number>) => {
+    return await axios.delete('/admin/images/batch', { data: ids.map(Number) });
+};
+
+/**
+ * POST /admin/images/batch/download — ZIP of the requested images (named by storageFileName).
+ * Files that cannot be read are replaced by an `error_id_<id>.txt` marker inside the archive.
+ */
+export const batchDownloadImagesApi = async (ids: Array<string | number>) => {
+    return await axios.post('/admin/images/batch/download', ids.map(Number), { responseType: 'blob' });
 };
 
 export const fetchImageMetadataApi = async (id: string) => {

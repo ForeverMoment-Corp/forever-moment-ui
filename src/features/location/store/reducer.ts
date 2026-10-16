@@ -26,7 +26,21 @@ const initialState = {
     subCategoryLocationLinks: [] as any[],
     loadingSubCategoryLinks: false,
     linkError: null as string | null,
+
+    /** Server-side city filter result (GET /admin/locations/city/{city}). */
+    byCity: [] as any[],
+    byCityFor: null as string | null,
+    loadingByCity: false,
 };
+
+/** Flips `isActive` on the junction row with id `mapperId` (scoped to `locationId` when the row carries one). */
+const flipMapping = (rows: any[], locationId: number, mapperId: number) =>
+    Array.isArray(rows)
+        ? rows.map((row: any) =>
+            String(row.id) === String(mapperId) && (row.locationId == null || String(row.locationId) === String(locationId))
+                ? { ...row, isActive: !(row.isActive ?? row.active) }
+                : row)
+        : rows;
 
 export const locationReducer = (state = initialState, action: any) => {
     switch (action.type) {
@@ -103,6 +117,37 @@ export const locationReducer = (state = initialState, action: any) => {
             return { ...state, loadingCategories: false, categories: Array.isArray(action.payload) ? action.payload : [] };
         case types.GET_LOCATION_CATEGORIES_FAILURE:
             return { ...state, loadingCategories: false, categoryError: action.payload };
+
+        case types.TOGGLE_LOCATION_CATEGORY_MAPPING_SUCCESS: {
+            const { locationId, mapperId } = action.payload;
+            return {
+                ...state,
+                categories: flipMapping(state.categories, locationId, mapperId) as any,
+                categoryLocationLinks: flipMapping(state.categoryLocationLinks, locationId, mapperId),
+            };
+        }
+        case types.TOGGLE_LOCATION_SUB_CATEGORY_MAPPING_SUCCESS: {
+            const { locationId, mapperId } = action.payload;
+            return {
+                ...state,
+                subCategories: flipMapping(state.subCategories, locationId, mapperId) as any,
+                subCategoryLocationLinks: flipMapping(state.subCategoryLocationLinks, locationId, mapperId),
+            };
+        }
+
+        case types.GET_LOCATIONS_BY_CITY:
+            return {
+                ...state,
+                loadingByCity: true,
+                byCity: action.meta?.city === state.byCityFor ? state.byCity : [],
+                byCityFor: action.meta?.city ?? null,
+            };
+        case types.GET_LOCATIONS_BY_CITY_SUCCESS:
+            if (action.meta?.city !== state.byCityFor) return state;
+            return { ...state, loadingByCity: false, byCity: Array.isArray(action.payload) ? action.payload : [] };
+        case types.GET_LOCATIONS_BY_CITY_FAILURE:
+            if (action.meta?.city !== state.byCityFor) return state;
+            return { ...state, loadingByCity: false, byCity: [] };
 
         case types.GET_CATEGORY_LOCATION_LINKS:
             return { ...state, loadingCategoryLinks: true, linkError: null };

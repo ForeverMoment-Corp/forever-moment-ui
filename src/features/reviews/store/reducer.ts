@@ -1,26 +1,74 @@
 import * as types from './action-types';
+import type { Review, ReviewExperienceOption } from './api';
 
-const initialState = {
-    data: [
-        { id: 'REV-5001', customerName: 'John Doe', experienceName: 'Romantic Dinner', rating: 5, comment: 'Amazing experience! The setup was beautiful and the food was delicious.', status: 'Approved', date: '2026-03-20' },
-        { id: 'REV-5002', customerName: 'Jane Smith', experienceName: 'Birthday Surprise', rating: 4, comment: 'Very well organized. Loved the decorations, but the music could have been better.', status: 'Pending', date: '2026-03-21' },
-        { id: 'REV-5003', customerName: 'Alice Johnson', experienceName: 'Proposal Decor', rating: 5, comment: 'She said yes! Thank you for making it so special.', status: 'Approved', date: '2026-03-22' },
-        { id: 'REV-5004', customerName: 'Bob Williams', experienceName: 'Pre-wedding Shoot', rating: 3, comment: 'The photographer was late, but the photos turned out okay.', status: 'Hidden', date: '2026-03-23' },
-        { id: 'REV-5005', customerName: 'Emma Brown', experienceName: 'Anniversary Date', rating: 4, comment: 'Great service. A bit pricey but worth it.', status: 'Pending', date: '2026-03-24' },
-    ],
+interface ReviewsState {
+    data: Review[];
+    experiences: ReviewExperienceOption[];
+    loading: boolean;
+    saving: boolean;
+    /** id of the review currently being approved/rejected */
+    moderatingId: number | null;
+    error: string | null;
+    status: string;
+}
+
+const initialState: ReviewsState = {
+    data: [],
+    experiences: [],
     loading: false,
+    saving: false,
+    moderatingId: null,
     error: null,
     status: 'IDLE',
 };
 
-export const reviewReducer = (state = initialState, action: any) => {
+const upsert = (list: Review[], review: Review | null | undefined) => {
+    if (!review) return list;
+    return list.some(r => r.id === review.id)
+        ? list.map(r => (r.id === review.id ? review : r))
+        : [review, ...list];
+};
+
+export const reviewReducer = (state = initialState, action: any): ReviewsState => {
     switch (action.type) {
-        case types.GET_REVIEWS_DATA:
-            return { ...state, loading: true };
-        case types.GET_REVIEWS_DATA_SUCCESS:
-            return { ...state, loading: false, data: action.payload.length > 0 ? action.payload : state.data };
-        case types.GET_REVIEWS_DATA_FAILURE:
+        case types.GET_REVIEWS:
+            return { ...state, loading: true, error: null };
+        case types.GET_REVIEWS_SUCCESS:
+            return { ...state, loading: false, data: action.payload };
+        case types.GET_REVIEWS_FAILURE:
             return { ...state, loading: false, error: action.payload };
+
+        case types.GET_REVIEW_BY_ID_SUCCESS:
+            return { ...state, data: state.data.map(r => (r.id === action.payload.id ? action.payload : r)) };
+
+        case types.GET_REVIEW_EXPERIENCES_SUCCESS:
+            return { ...state, experiences: action.payload };
+
+        case types.SAVE_REVIEW:
+            return { ...state, saving: true, error: null };
+        case types.SAVE_REVIEW_SUCCESS:
+            return { ...state, saving: false, data: upsert(state.data, action.payload) };
+        case types.SAVE_REVIEW_FAILURE:
+            return { ...state, saving: false, error: action.payload };
+
+        case types.MODERATE_REVIEW:
+            return { ...state, moderatingId: action.payload, error: null };
+        case types.MODERATE_REVIEW_SUCCESS:
+            return {
+                ...state,
+                moderatingId: null,
+                data: state.data.map(r => (r.id === action.payload.id ? { ...r, ...action.payload } : r)),
+            };
+        case types.MODERATE_REVIEW_FAILURE:
+            return { ...state, moderatingId: null, error: action.payload };
+
+        case types.DELETE_REVIEW:
+            return { ...state, saving: true, error: null };
+        case types.DELETE_REVIEW_SUCCESS:
+            return { ...state, saving: false, data: state.data.filter(r => r.id !== action.payload) };
+        case types.DELETE_REVIEW_FAILURE:
+            return { ...state, saving: false, error: action.payload };
+
         case types.RESET_STATUS:
             return { ...state, status: 'IDLE', error: null };
         default:

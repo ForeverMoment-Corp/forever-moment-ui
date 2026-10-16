@@ -32,7 +32,8 @@ import {
     Receipt,
     RotateCcw,
     GalleryHorizontalEnd,
-    CircleHelp
+    CircleHelp,
+    Activity
 } from 'lucide-react';
 
 export interface SidebarItem {
@@ -109,6 +110,7 @@ export const sidebarItems: SidebarItem[] = [
             { name: 'Reports', path: '/admin/reports', icon: BarChart3 },
             { name: 'Activity Logs', path: '/admin/activity-logs', icon: History },
             { name: 'CMS', path: '/admin/cms', icon: Globe },
+            { name: 'System', path: '/admin/system', icon: Activity },
         ]
     },
 ];

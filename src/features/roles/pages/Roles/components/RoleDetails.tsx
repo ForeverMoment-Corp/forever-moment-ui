@@ -1,16 +1,24 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { EditableStatusBadge } from '@/components/common/EditableStatusBadge';
 import { TabFooter } from '@/components/common/TabFooter';
+import toast from 'react-hot-toast';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { StatusBadge } from '@/components/common/StatusBadge';
+import { dateFormatTo } from '@/utils/date';
+import { toIsoDate } from '@/utils/serviceApi';
+import { isProtectedRole, isRoleNameTakenApi } from '@/features/roles/store/api';
 import type { RoleType } from './Roles';
 
 interface RoleDetailsProps {
     role: RoleType;
     updateRole: (id: number, data: any) => Promise<any>;
     onDirtyChange?: (isDirty: boolean, changes: any[]) => void;
+    /** Immediate PATCH activate/deactivate (deactivation is confirmed by the parent). */
+    onToggleActive: (active: boolean) => void;
+    isToggling?: boolean;
 }
 
-export const RoleDetails = ({ role, updateRole, onDirtyChange }: RoleDetailsProps) => {
+export const RoleDetails = ({ role, updateRole, onDirtyChange, onToggleActive, isToggling }: RoleDetailsProps) => {
     const [editingField, setEditingField] = useState<string | null>(null);
     const [editValue, setEditValue] = useState<string>('');
     const [isSaving, setIsSaving] = useState(false);
@@ -19,13 +27,12 @@ export const RoleDetails = ({ role, updateRole, onDirtyChange }: RoleDetailsProp
     const consolidatedData = useMemo(() => ({
         roleName: role.roleName || '',
         description: role.description || '',
-        active: role.active ?? true
     }), [role]);
 
+    // Status is not part of the save form: it is toggled immediately via activate/deactivate
     const fieldMapping = useMemo(() => ({
         roleName: 'Role Name',
         description: 'Description',
-        active: 'Status'
     }), []);
 
     const {
@@ -62,7 +69,24 @@ export const RoleDetails = ({ role, updateRole, onDirtyChange }: RoleDetailsProp
     const handleSave = async () => {
         setIsSaving(true);
         try {
-            await updateRole(role.id, localData);
+            const newName = String(localData.roleName || '').trim();
+            if (!newName) {
+                toast.error('Role name is required');
+                return;
+            }
+            // Renamed: GET /admin/roles/name/{name} must not find another role
+            if (newName.toLowerCase() !== (role.roleName || '').trim().toLowerCase()
+                && await isRoleNameTakenApi(newName, role.id)) {
+                toast.error('A role with this name already exists');
+                return;
+            }
+            await updateRole(role.id, {
+                ...localData,
+                roleName: newName,
+                active: role.active,
+                permissionLevel: role.permissionLevel,
+                systemRole: role.systemRole,
+            });
         } catch (e) {
             console.error("Failed to update role", e);
         } finally {
@@ -127,20 +151,42 @@ export const RoleDetails = ({ role, updateRole, onDirtyChange }: RoleDetailsProp
                     <div className="text-sm font-medium text-slate-500 dark:text-gray-400 mb-1 flex items-center gap-1.5 p-3 -mx-3 pb-0">
                         Status
                     </div>
-                    <div className="flex items-center -mx-1 mt-1">
+                    <div className={`flex items-center -mx-1 mt-1 ${isToggling ? 'opacity-50 pointer-events-none' : ''}`}>
                         <EditableStatusBadge
-                            status={localData.active ? 'true' : 'false'}
+                            status={role.active ? 'true' : 'false'}
                             options={[
                                 { label: 'Active', value: 'true' },
                                 { label: 'Inactive', value: 'false' }
                             ]}
-                            onChange={(val) => updateField('active', val === 'true')}
+                            onChange={isProtectedRole(role) ? undefined : (val) => onToggleActive(val === 'true')}
                         />
                     </div>
                 </div>
             </div>
 
             {renderEditableField('Description', 'description', localData.description, true)}
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="flex flex-col gap-1 p-3 -mx-3">
+                    <div className="text-sm font-medium text-slate-500 dark:text-gray-400">Permission Level</div>
+                    <div className="text-[15px] text-slate-900 dark:text-white">{role.permissionLevel ?? '-'}</div>
+                </div>
+                <div className="flex flex-col gap-1 p-3 -mx-3">
+                    <div className="text-sm font-medium text-slate-500 dark:text-gray-400">Type</div>
+                    <div>
+                        <StatusBadge status={role.systemRole ? 'System' : 'Custom'} variant={role.systemRole ? 'info' : 'neutral'} />
+                    </div>
+                </div>
+                <div className="flex flex-col gap-1 p-3 -mx-3">
+                    <div className="text-sm font-medium text-slate-500 dark:text-gray-400">Created</div>
+                    <div className="text-[15px] text-slate-900 dark:text-white">
+                        {(() => {
+                            const created = toIsoDate(role.createdAt);
+                            return created ? dateFormatTo(created, 'dd MMM yyyy, hh:mm a') : '-';
+                        })()}
+                    </div>
+                </div>
+            </div>
 
             <TabFooter
                 isDirty={isDirty}

@@ -11,8 +11,21 @@ import {
     updateSubCategoryMediaApi,
     detachSubCategoryMediaApi,
     toggleSubCategoryMediaActiveApi,
-    uploadSubCategoryMediaApi
+    uploadSubCategoryMediaApi,
+    reorderSubCategoryApi,
+    associateSubCategoryToCategoryApi,
+    fetchSubCategoriesByCategoryApi,
+    fetchSubCategoryBySlugApi
 } from './api';
+import toast from 'react-hot-toast';
+
+import { slugify } from '@/utils/slug';
+
+/** The slug already stored for a record in a list from the store (plain array or a page). */
+const existingSlug = (list: any, id: number): string | undefined => {
+    const items = Array.isArray(list) ? list : Array.isArray(list?.content) ? list.content : [];
+    return items.find((item: any) => item?.id === id)?.slug || undefined;
+};
 
 export const getSubCategoryData = () => async (dispatch: any) => {
     dispatch({ type: types.GET_SUB_CATEGORY_DATA });
@@ -34,7 +47,8 @@ export const getSubCategoryData = () => async (dispatch: any) => {
 export const createSubCategory = (data: any) => async (dispatch: any) => {
     dispatch({ type: types.CREATE_SUB_CATEGORY });
     try {
-        const response = await createSubCategoryApi(data);
+        // The backend requires a slug; fall back to one made from the name.
+        const response = await createSubCategoryApi({ ...data, slug: data?.slug || slugify(data?.name || '') });
         dispatch({
             type: types.CREATE_SUB_CATEGORY_SUCCESS,
             payload: response.data,
@@ -50,10 +64,12 @@ export const createSubCategory = (data: any) => async (dispatch: any) => {
     }
 };
 
-export const updateSubCategory = (id: number, data: any) => async (dispatch: any) => {
+export const updateSubCategory = (id: number, data: any) => async (dispatch: any, getState: any) => {
     dispatch({ type: types.UPDATE_SUB_CATEGORY });
     try {
-        const response = await updateSubCategoryApi(id, data);
+        // Saves that don't edit the slug (status badge, inline edits) must still send it: the backend
+        // requires it and would otherwise overwrite the stored slug with null.
+        const response = await updateSubCategoryApi(id, { ...data, slug: data?.slug || existingSlug(getState()?.subCategory?.data, id) || slugify(data?.name || '') });
         dispatch({
             type: types.UPDATE_SUB_CATEGORY_SUCCESS,
             payload: response.data,
@@ -287,5 +303,84 @@ export const uploadSubCategoryMedia = (
             payload: error.response?.data?.message || 'Failed to upload image',
         });
         throw error;
+    }
+};
+
+
+// ── Reorder / parent category / lookups ──────────────────────────────────────
+
+/** Statuses the axios interceptor already toasts globally; avoid a duplicate toast for them. */
+const GLOBALLY_TOASTED = [404, 405, 409, 413, 415];
+const toastUnlessGlobal = (error: any, fallback: string) => {
+    const status = error?.response?.status;
+    if (status && (GLOBALLY_TOASTED.includes(status) || status >= 500)) return;
+    toast.error(error?.response?.data?.msg || error?.response?.data?.message || fallback);
+};
+
+/** PATCH /admin/subcategories/reorder — refreshes the list in the background afterwards. */
+export const reorderSubCategory = (data: { id: number; newPosition: number }) => async (dispatch: any) => {
+    dispatch({ type: types.REORDER_SUB_CATEGORY });
+    try {
+        const response = await reorderSubCategoryApi(data);
+        dispatch({ type: types.REORDER_SUB_CATEGORY_SUCCESS });
+        dispatch(getSubCategoryData());
+        return response.data;
+    } catch (error: any) {
+        dispatch({ type: types.REORDER_SUB_CATEGORY_FAILURE, payload: error?.response?.data?.message || 'Failed to reorder sub category' });
+        toastUnlessGlobal(error, 'Failed to reorder sub category');
+        throw error;
+    }
+};
+
+/** PUT /admin/subcategories/{id}/associate/{categoryId} — change the parent category, then refresh. */
+export const moveSubCategoryToCategory = (id: number, categoryId: number) => async (dispatch: any) => {
+    dispatch({ type: types.MOVE_SUB_CATEGORY });
+    try {
+        const response = await associateSubCategoryToCategoryApi(id, categoryId);
+        dispatch({ type: types.MOVE_SUB_CATEGORY_SUCCESS, payload: { id, categoryId } });
+        await dispatch(getSubCategoryData());
+        return response.data;
+    } catch (error: any) {
+        dispatch({ type: types.MOVE_SUB_CATEGORY_FAILURE, payload: error?.response?.data?.message || 'Failed to move sub category' });
+        toastUnlessGlobal(error, 'Failed to move sub category');
+        throw error;
+    }
+};
+
+/** GET /admin/subcategories/category/{categoryId} — stored as `byCategory` keyed by the category id. */
+export const getSubCategoriesByCategory = (categoryId: number) => async (dispatch: any) => {
+    dispatch({ type: types.GET_SUB_CATEGORIES_BY_CATEGORY, meta: { categoryId } });
+    try {
+        const response = await fetchSubCategoriesByCategoryApi(categoryId);
+        const rows = response.data?.response ?? response.data;
+        const list = Array.isArray(rows) ? rows : [];
+        dispatch({ type: types.GET_SUB_CATEGORIES_BY_CATEGORY_SUCCESS, payload: list, meta: { categoryId } });
+        return list;
+    } catch (error: any) {
+        dispatch({
+            type: types.GET_SUB_CATEGORIES_BY_CATEGORY_FAILURE,
+            payload: error?.response?.data?.message || 'Failed to fetch sub categories for category',
+            meta: { categoryId },
+        });
+        toastUnlessGlobal(error, 'Failed to fetch sub categories for category');
+        return [];
+    }
+};
+
+/**
+ * GET /admin/subcategories/slug/{slug}. Resolves with the sub-category, or null when the
+ * slug is unknown (the interceptor already toasts the backend's 404 message).
+ */
+export const findSubCategoryBySlug = (slug: string) => async (dispatch: any) => {
+    dispatch({ type: types.FIND_SUB_CATEGORY_BY_SLUG });
+    try {
+        const response = await fetchSubCategoryBySlugApi(slug);
+        const found = response.data?.response ?? null;
+        dispatch({ type: types.FIND_SUB_CATEGORY_BY_SLUG_SUCCESS, payload: found });
+        return found;
+    } catch (error: any) {
+        dispatch({ type: types.FIND_SUB_CATEGORY_BY_SLUG_FAILURE, payload: error?.response?.data?.message || 'Sub category not found' });
+        toastUnlessGlobal(error, 'Failed to look up slug');
+        return null;
     }
 };

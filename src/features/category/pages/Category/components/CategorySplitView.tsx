@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { CategoryDetails } from './CategoryDetails';
 import { CategoryLocationTab } from './CategoryLocationTab';
 import { CategoryImages } from './CategoryImages';
+import { CategorySubCategoriesTab } from './CategorySubCategoriesTab';
 import { EditableStatusBadge } from '@/components/common/EditableStatusBadge';
 import { RowActions } from '@/components/common/RowActions';
 import { Image as ImageIcon } from 'lucide-react';
@@ -195,6 +196,9 @@ export const CategorySplitView = ({
                 </div>
             );
         }
+        if (activeTab === TABS.SUB_CATEGORIES.id) {
+            return <CategorySubCategoriesTab category={cat} />;
+        }
         if (activeTab === TABS.IMAGES.id) {
             return (
                 <div className="pt-2">
@@ -245,6 +249,7 @@ export const CategorySplitView = ({
             tabs={[
                 { id: TABS.GENERAL.id, label: TABS.GENERAL.labelShort },
                 { id: TABS.LOCATIONS.id, label: TABS.LOCATIONS.label },
+                { id: TABS.SUB_CATEGORIES.id, label: TABS.SUB_CATEGORIES.label },
                 { id: TABS.IMAGES.id, label: TABS.IMAGES.label }
             ]}
             renderDetailsPanel={renderDetailsPanel}

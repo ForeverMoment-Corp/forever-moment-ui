@@ -3,6 +3,7 @@ import { Modal } from '@/components/common/Modal';
 import { UserForm } from './UserForm';
 import { DeleteModal } from '@/components/common/DeleteModal';
 import { UsersSplitView } from './UsersSplitView';
+import { DeleteAccountModal } from './DeleteAccountModal';
 import toast from 'react-hot-toast';
 import * as types from '@/features/users/store/action-types';
 import '../../css/styles.scss';
@@ -14,10 +15,11 @@ interface UsersProps {
     status: string;
     roles: any;
     getUsersData: () => void;
-    getRolesData: () => void;
+    getRolesData: (view?: 'all' | 'active' | 'system') => void;
     createUser: (data: any) => void;
     updateUser: (id: number, data: any) => void;
     deleteUser: (id: number) => void;
+    deleteAccount: (id: number) => Promise<unknown>;
     resetStatus: () => void;
 }
 
@@ -46,12 +48,14 @@ const Users = ({
     createUser,
     updateUser,
     deleteUser,
+    deleteAccount,
     resetStatus
 }: UsersProps) => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [deleteId, setDeleteId] = useState<number | null>(null);
+    const [deleteAccountTarget, setDeleteAccountTarget] = useState<UserType | null>(null);
     const [formData, setFormData] = useState({ fullName: '', email: '', password: '', phoneNumber: '', preferredCity: '', roleId: '', status: 'Active' });
 
     // Local state for immediate interaction
@@ -60,7 +64,8 @@ const Users = ({
 
     useEffect(() => {
         getUsersData();
-        getRolesData();
+        // Always the full list here: the Roles page may have left a filtered view in the store
+        getRolesData('all');
     }, [getUsersData, getRolesData]);
 
     useEffect(() => {
@@ -91,10 +96,14 @@ const Users = ({
             resetStatus();
             handleCloseModal();
         } else if (status === types.DELETE_USER_SUCCESS) {
-            toast.success('User deleted successfully');
+            toast.success('Profile deleted successfully');
             resetStatus();
             setIsDeleteModalOpen(false);
             setDeleteId(null);
+        } else if (status === types.DELETE_ACCOUNT_SUCCESS) {
+            toast.success('Account and login deleted successfully');
+            resetStatus();
+            setDeleteAccountTarget(null);
         }
     }, [status, resetStatus]);
 
@@ -171,6 +180,15 @@ const Users = ({
         }
     };
 
+    const handleConfirmDeleteAccount = async (user: UserType) => {
+        try {
+            await deleteAccount(user.id);
+        } catch (e) {
+            // Failure toast comes from the `error` effect / global interceptor
+            console.error('Failed to delete account', e);
+        }
+    };
+
     // Roles list for dropdown
     const rolesData = (roles && Array.isArray(roles)) ? roles : [];
 
@@ -181,6 +199,7 @@ const Users = ({
                 roles={rolesData}
                 handleOpenModal={handleOpenModal}
                 handleDeleteClick={handleDeleteClick}
+                handleDeleteAccountClick={setDeleteAccountTarget}
                 selectedUser={selectedUser}
                 setSelectedUser={setSelectedUser}
                 loading={loading}
@@ -214,8 +233,17 @@ const Users = ({
                 isOpen={isDeleteModalOpen}
                 onClose={() => setIsDeleteModalOpen(false)}
                 onConfirm={handleConfirmDelete}
+                title="Delete profile"
                 itemType="User"
-                description="Are you sure you want to delete this user? This action cannot be undone."
+                description="This deletes the user's profile only; their login account is kept. To remove the login as well, use “Delete account & login”. This action cannot be undone."
+            />
+
+            <DeleteAccountModal
+                key={deleteAccountTarget?.id ?? 'none'}
+                user={deleteAccountTarget}
+                isDeleting={loading && status === types.DELETE_ACCOUNT}
+                onClose={() => setDeleteAccountTarget(null)}
+                onConfirm={handleConfirmDeleteAccount}
             />
         </div>
     );

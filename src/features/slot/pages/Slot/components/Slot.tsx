@@ -17,6 +17,13 @@ interface SlotProps {
     deleteSlot: (id: number) => Promise<any>;
     updateSlot: (id: number, data: any) => Promise<any>;
     resetStatus: () => void;
+    filtered: SlotType[] | null;
+    filtering: boolean;
+    toggleSlotActive: (id: number) => Promise<any>;
+    searchSlots: (label: string) => Promise<any>;
+    getSlotsByTimeRange: (startTime: string, endTime: string) => Promise<any>;
+    clearSlotFilter: () => void;
+    reorderSlot: (data: { id: number; newPosition: number }) => Promise<any>;
 }
 
 export interface SlotType {
@@ -46,6 +53,13 @@ const Slot = ({
     deleteSlot,
     updateSlot,
     resetStatus,
+    filtered,
+    filtering,
+    toggleSlotActive,
+    searchSlots,
+    getSlotsByTimeRange,
+    clearSlotFilter,
+    reorderSlot,
 }: SlotProps) => {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
@@ -62,7 +76,9 @@ const Slot = ({
 
     useEffect(() => {
         getSlotData();
-    }, [getSlotData]);
+        // Leaving the page drops any server-side filter so the next visit starts unfiltered.
+        return () => { clearSlotFilter(); };
+    }, [getSlotData, clearSlotFilter]);
 
     useEffect(() => {
         if (data && Array.isArray(data)) {
@@ -151,6 +167,19 @@ const Slot = ({
         }
     };
 
+    const handleDragReorder = async (newOrder: SlotType[], activeId: string | number) => {
+        setSlots(newOrder); // optimistic
+        const newIndex = newOrder.findIndex(s => String(s.id) === String(activeId));
+        if (newIndex === -1) return;
+        try {
+            await reorderSlot({ id: newOrder[newIndex].id, newPosition: newIndex + 1 });
+            toast.success('Time Slot order updated');
+        } catch {
+            // the action reports the error; restore the server order
+            getSlotData();
+        }
+    };
+
     const handleDeleteClick = (id: number) => {
         setDeleteId(id);
         setIsDeleteModalOpen(true);
@@ -172,6 +201,13 @@ const Slot = ({
                 setSelectedSlot={setSelectedId}
                 loading={loading}
                 updateSlot={updateSlot}
+                toggleSlotActive={toggleSlotActive}
+                handleDragReorder={handleDragReorder}
+                filtered={filtered}
+                filtering={filtering}
+                searchSlots={searchSlots}
+                getSlotsByTimeRange={getSlotsByTimeRange}
+                clearSlotFilter={clearSlotFilter}
             />
 
             <Modal

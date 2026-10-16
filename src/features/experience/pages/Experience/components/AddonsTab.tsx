@@ -3,9 +3,13 @@ import { SearchBar } from '@/components/common/SearchBar';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { Dropdown } from '@/components/common/Dropdown';
-import { Package, Trash2, CheckCircle2, Loader2 } from 'lucide-react';
+import { Package, Trash2, CheckCircle2, Loader2, ListChecks } from 'lucide-react';
+import { useDispatch } from 'react-redux';
+import toast from 'react-hot-toast';
 import { getMediaAssetUrl } from '@/features/images/store/api';
 import { NumberInput } from '@/components/common/NumberInput';
+import { bulkAttachAddons, type BulkAttachAddonsResult } from '@/features/experience/store/actions';
+import type { BulkAttachAddonItem } from '@/features/experience/store/api';
 
 /** One row of GET /admin/experiences/{experienceId}/addons (ExperienceAddonResponseDto). */
 export interface ExperienceAddon {
@@ -56,6 +60,12 @@ const emptyForm: AddonFormData = {
     isFree: false
 };
 
+/** Per-add-on options in the bulk attach modal. Empty `priceOverride` = use the add-on's base price. */
+interface BulkSelection {
+    priceOverride: string;
+    isFree: boolean;
+}
+
 export const AddonsTab: React.FC<AddonsTabProps> = ({
     experienceId,
     availableAddons,
@@ -68,6 +78,11 @@ export const AddonsTab: React.FC<AddonsTabProps> = ({
     const [isAssocModalOpen, setIsAssocModalOpen] = useState(false);
     const [selectedAddonId, setSelectedAddonId] = useState<number | null>(null);
     const [formData, setFormData] = useState<AddonFormData>(emptyForm);
+    const dispatch = useDispatch<any>();
+    const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+    const [bulkSelection, setBulkSelection] = useState<Record<number, BulkSelection>>({});
+    const [bulkSearch, setBulkSearch] = useState('');
+    const [isBulkSaving, setIsBulkSaving] = useState(false);
 
     // Load this experience's add-ons from the dedicated endpoint whenever the experience changes.
     useEffect(() => {
@@ -110,6 +125,87 @@ export const AddonsTab: React.FC<AddonsTabProps> = ({
         addon.isActive && !experienceAddons?.some((ea) => ea.addonId === addon.id)
     );
 
+    const bulkOptions = useMemo(() => {
+        const q = bulkSearch.trim().toLowerCase();
+        return unassignedAddons.filter((addon: any) => !q || String(addon.name || '').toLowerCase().includes(q));
+    }, [unassignedAddons, bulkSearch]);
+
+    const bulkCount = Object.keys(bulkSelection).length;
+
+    const openBulkModal = () => {
+        setBulkSelection({});
+        setBulkSearch('');
+        setIsBulkModalOpen(true);
+    };
+
+    const closeBulkModal = () => {
+        if (isBulkSaving) return;
+        setIsBulkModalOpen(false);
+        setBulkSelection({});
+    };
+
+    const toggleBulkAddon = (addonId: number) => {
+        setBulkSelection((prev) => {
+            const next = { ...prev };
+            if (next[addonId]) delete next[addonId];
+            else next[addonId] = { priceOverride: '', isFree: false };
+            return next;
+        });
+    };
+
+    const updateBulkAddon = (addonId: number, patch: Partial<BulkSelection>) => {
+        setBulkSelection((prev) => (prev[addonId] ? { ...prev, [addonId]: { ...prev[addonId], ...patch } } : prev));
+    };
+
+    const allBulkVisibleSelected = bulkOptions.length > 0 && bulkOptions.every((addon: any) => bulkSelection[addon.id]);
+
+    const toggleAllBulkVisible = () => {
+        setBulkSelection((prev) => {
+            const next = { ...prev };
+            if (allBulkVisibleSelected) {
+                bulkOptions.forEach((addon: any) => { delete next[addon.id]; });
+            } else {
+                bulkOptions.forEach((addon: any) => { if (!next[addon.id]) next[addon.id] = { priceOverride: '', isFree: false }; });
+            }
+            return next;
+        });
+    };
+
+    const handleBulkSubmit = async () => {
+        if (!experienceId || bulkCount === 0) return;
+        const items: BulkAttachAddonItem[] = Object.entries(bulkSelection).map(([id, opts]) => {
+            const item: BulkAttachAddonItem = { addonId: Number(id), isFree: opts.isFree };
+            if (!opts.isFree && opts.priceOverride.trim() !== '') item.priceOverride = Number(opts.priceOverride);
+            return item;
+        });
+        setIsBulkSaving(true);
+        try {
+            const result: BulkAttachAddonsResult = await dispatch(bulkAttachAddons(experienceId, items));
+            const attached = result.attached.length;
+            const skipped = result.skipped.length;
+            const message = `Attached ${attached}, skipped ${skipped}`;
+            if (skipped > 0) {
+                const reasons = result.skipped
+                    .map((s) => s.message || `#${s.addonId}${s.reason ? ` (${String(s.reason).toLowerCase().replace(/_/g, ' ')})` : ''}`)
+                    .slice(0, 3)
+                    .join('; ');
+                toast(`${message}${reasons ? ` — ${reasons}` : ''}`, { icon: '⚠️' });
+            } else {
+                toast.success(message);
+            }
+            setIsBulkModalOpen(false);
+            setBulkSelection({});
+        } catch (error: any) {
+            const status = error?.response?.status;
+            // 404/409/5xx are already toasted globally by the HTTP interceptor.
+            if (!(status === 404 || status === 405 || status === 409 || status === 413 || status === 415 || status >= 500)) {
+                toast.error(error?.response?.data?.message || 'Failed to attach add-ons');
+            }
+        } finally {
+            setIsBulkSaving(false);
+        }
+    };
+
     return (
         <div className="flex flex-col h-full">
             <div className="flex items-center gap-3 mb-4">
@@ -120,6 +216,9 @@ export const AddonsTab: React.FC<AddonsTabProps> = ({
                     value={search}
                     onChange={setSearch}
                 />
+                <Button variant="secondary" onClick={openBulkModal} className="h-10 px-3 text-sm shrink-0 gap-1.5" title="Attach several add-ons in one go">
+                    <ListChecks size={15} /> Attach Multiple
+                </Button>
                 <Button onClick={handleOpenAssocModal} className="h-10 px-3 text-sm shrink-0">
                     Associate Add-on
                 </Button>
@@ -254,6 +353,107 @@ export const AddonsTab: React.FC<AddonsTabProps> = ({
                             Associate
                         </Button>
                     </div>
+                </div>
+            </Modal>
+
+            <Modal
+                isOpen={isBulkModalOpen}
+                onClose={closeBulkModal}
+                title="Attach Multiple Add-ons"
+                description="Pick the add-ons to attach. Leave the price empty to use the add-on's base price."
+                className="max-w-lg w-[95vw]"
+                footer={
+                    <>
+                        <button
+                            type="button"
+                            onClick={closeBulkModal}
+                            disabled={isBulkSaving}
+                            className="flex-1 py-2 px-4 rounded-lg bg-slate-100 dark:bg-gray-800 text-[14px] font-bold text-slate-600 dark:text-slate-300 transition-all hover:bg-slate-200 dark:hover:bg-gray-700 disabled:opacity-50"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleBulkSubmit}
+                            disabled={bulkCount === 0 || isBulkSaving}
+                            className="flex-1 py-2 px-4 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[14px] font-bold text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                        >
+                            {isBulkSaving && <Loader2 size={14} className="animate-spin" />}
+                            {isBulkSaving ? 'Attaching…' : `Attach ${bulkCount || ''} Add-on${bulkCount === 1 ? '' : 's'}`}
+                        </button>
+                    </>
+                }
+            >
+                <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                        <SearchBar
+                            className="flex-1"
+                            inputClassName="bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800"
+                            placeholder="Search add-ons..."
+                            value={bulkSearch}
+                            onChange={setBulkSearch}
+                        />
+                        {bulkOptions.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={toggleAllBulkVisible}
+                                className="shrink-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-gray-700 text-[12px] font-medium text-slate-600 dark:text-slate-300 hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                            >
+                                {allBulkVisibleSelected ? 'Clear all' : 'Select all'}
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="max-h-[50vh] overflow-y-auto space-y-1.5 pr-1">
+                        {unassignedAddons.length === 0 ? (
+                            <p className="text-xs text-amber-600 py-3 text-center">No active add-ons left to attach.</p>
+                        ) : bulkOptions.length === 0 ? (
+                            <p className="text-xs text-slate-400 py-3 text-center">No add-ons match your search.</p>
+                        ) : bulkOptions.map((addon: any) => {
+                            const sel = bulkSelection[addon.id];
+                            return (
+                                <div
+                                    key={addon.id}
+                                    className={`rounded-lg border p-2 transition-colors ${sel ? 'border-[var(--accent)] bg-[var(--accent-light)]' : 'border-slate-200 dark:border-gray-700'}`}
+                                >
+                                    <label className="flex items-center gap-2 cursor-pointer text-sm">
+                                        <input
+                                            type="checkbox"
+                                            checked={!!sel}
+                                            onChange={() => toggleBulkAddon(addon.id)}
+                                            className="h-4 w-4 accent-[var(--accent)]"
+                                        />
+                                        <span className="font-medium text-slate-900 dark:text-white truncate flex-1">{addon.name}</span>
+                                        <span className="text-xs text-slate-500 shrink-0">Base {formatPrice(addon.basePrice)}</span>
+                                    </label>
+                                    {sel && (
+                                        <div className="flex items-center gap-3 mt-2 pl-6">
+                                            <NumberInput
+                                                min="0"
+                                                placeholder={addon.basePrice != null ? `Price (₹${addon.basePrice})` : 'Price override'}
+                                                disabled={sel.isFree}
+                                                className="w-36 bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 rounded-md px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-[var(--accent-ring)] text-slate-900 dark:text-white disabled:opacity-50"
+                                                value={sel.priceOverride}
+                                                onChange={(e) => updateBulkAddon(addon.id, { priceOverride: e.target.value })}
+                                            />
+                                            <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={sel.isFree}
+                                                    onChange={(e) => updateBulkAddon(addon.id, { isFree: e.target.checked, priceOverride: e.target.checked ? '' : sel.priceOverride })}
+                                                    className="h-3.5 w-3.5 accent-[var(--accent)]"
+                                                />
+                                                Free
+                                            </label>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                    {bulkCount > 0 && (
+                        <p className="text-[11px] text-slate-500">{bulkCount} selected</p>
+                    )}
                 </div>
             </Modal>
         </div>

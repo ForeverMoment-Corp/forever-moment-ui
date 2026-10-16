@@ -11,8 +11,10 @@ import {
     attachExperienceMediaApi, updateExperienceMediaApi, toggleExperienceMediaActiveApi, fetchExperiencePrimaryMediaApi,
     uploadExperienceMediaApi,
     fetchExperienceLocationPincodesApi, replaceExperienceLocationPincodesApi, removeExperienceLocationPincodeApi,
-    fetchExperiencePromotionsApi, attachExperiencePromotionApi, detachExperiencePromotionApi
+    fetchExperiencePromotionsApi, attachExperiencePromotionApi, detachExperiencePromotionApi,
+    fetchExperiencesBySubCategoryApi, fetchExperienceBySlugApi, bulkAttachAddonsApi
 } from './api';
+import type { BulkAttachAddonItem, PincodeRestrictionMode } from './api';
 
 export const getExperienceData = (isBackground: boolean = false) => async (dispatch: any) => {
     if (!isBackground) {
@@ -651,10 +653,10 @@ export const getExperienceLocationPincodes = (mapperId: number) => async (dispat
     }
 };
 
-export const replaceExperienceLocationPincodes = (mapperId: number, pincodeIds: number[]) => async (dispatch: any) => {
+export const replaceExperienceLocationPincodes = (mapperId: number, pincodeIds: number[], mode?: PincodeRestrictionMode) => async (dispatch: any) => {
     dispatch({ type: types.REPLACE_EXPERIENCE_LOCATION_PINCODES });
     try {
-        const response = await replaceExperienceLocationPincodesApi(mapperId, pincodeIds);
+        const response = await replaceExperienceLocationPincodesApi(mapperId, pincodeIds, mode);
         const pincodes = response.data.response || [];
         dispatch({ type: types.REPLACE_EXPERIENCE_LOCATION_PINCODES_SUCCESS, payload: { mapperId, pincodes } });
         return pincodes;
@@ -717,6 +719,79 @@ export const togglePromotion = (experienceId: number, couponId: number, isAssoci
         dispatch({
             type: types.TOGGLE_PROMOTION_FAILURE,
             payload: error.response?.data?.message || 'Failed to toggle promotion',
+        });
+        throw error;
+    }
+};
+
+// ── Sub-category filter / slug lookup ───────────────────────────────────────
+// Both return the data to the caller instead of replacing `state.experience.data`, so the full
+// list (used for reorder, stats and refresh after mutations) stays intact.
+
+/** Experiences of one sub-category. A 404 from the backend ("none found") becomes an empty list. */
+export const getExperiencesBySubCategory = (subCategoryId: number) => async (dispatch: any) => {
+    dispatch({ type: types.GET_EXPERIENCES_BY_SUBCATEGORY });
+    try {
+        const response = await fetchExperiencesBySubCategoryApi(subCategoryId);
+        const body = response.data?.response ?? response.data;
+        const list = response.status === 404 ? [] : (Array.isArray(body) ? body : []);
+        dispatch({ type: types.GET_EXPERIENCES_BY_SUBCATEGORY_SUCCESS, payload: { subCategoryId, count: list.length } });
+        return list;
+    } catch (error: any) {
+        dispatch({
+            type: types.GET_EXPERIENCES_BY_SUBCATEGORY_FAILURE,
+            payload: error.response?.data?.message || 'Failed to fetch experiences for this sub-category',
+        });
+        throw error;
+    }
+};
+
+/** Experience with the given slug, or `null` when no experience uses it (backend 404). */
+export const getExperienceBySlug = (slug: string) => async (dispatch: any) => {
+    dispatch({ type: types.GET_EXPERIENCE_BY_SLUG });
+    try {
+        const response = await fetchExperienceBySlugApi(slug);
+        const experience = response.status === 404 ? null : (response.data?.response ?? null);
+        dispatch({ type: types.GET_EXPERIENCE_BY_SLUG_SUCCESS, payload: experience });
+        return experience;
+    } catch (error: any) {
+        dispatch({
+            type: types.GET_EXPERIENCE_BY_SLUG_FAILURE,
+            payload: error.response?.data?.message || 'Failed to look up slug',
+        });
+        throw error;
+    }
+};
+
+// ── Add-on bulk attach ──────────────────────────────────────────────────────
+
+export interface BulkAttachAddonsResult {
+    attached: any[];
+    skipped: { addonId?: number; reason?: string; message?: string }[];
+}
+
+/** Normalises the `{ attached, skipped }` result defensively (either list may be missing). */
+const toBulkAttachResult = (body: any): BulkAttachAddonsResult => {
+    const data = body && typeof body === 'object' && 'response' in body ? body.response : body;
+    return {
+        attached: Array.isArray(data?.attached) ? data.attached : [],
+        skipped: Array.isArray(data?.skipped) ? data.skipped : [],
+    };
+};
+
+export const bulkAttachAddons = (experienceId: number, items: BulkAttachAddonItem[]) => async (dispatch: any) => {
+    dispatch({ type: types.BULK_ATTACH_ADDONS });
+    try {
+        const response = await bulkAttachAddonsApi(experienceId, items);
+        const result = toBulkAttachResult(response.data);
+        dispatch({ type: types.BULK_ATTACH_ADDONS_SUCCESS, payload: result });
+        await dispatch(getExperienceAddons(experienceId)).catch(() => { /* list error handled by its own thunk */ });
+        dispatch(getExperienceById(experienceId)).catch(() => { /* detail refresh is best-effort */ });
+        return result;
+    } catch (error: any) {
+        dispatch({
+            type: types.BULK_ATTACH_ADDONS_FAILURE,
+            payload: error.response?.data?.message || 'Failed to attach add-ons',
         });
         throw error;
     }

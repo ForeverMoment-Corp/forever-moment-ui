@@ -6,6 +6,8 @@ import { TabFooter } from '@/components/common/TabFooter';
 import { Input } from '@/components/common/Input';
 import { Textarea } from '@/components/common/Textarea';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import toast from 'react-hot-toast';
+import { cleanSlugInput, slugError } from '@/utils/slug';
 import type { CategoryType } from './Category';
 
 interface CategoryDetailsProps {
@@ -23,6 +25,7 @@ export const CategoryDetails = ({ category, updateCategory, onDirtyChange }: Cat
     const fieldMapping = useMemo(() => ({
         name: 'Name',
         description: 'Description',
+        slug: 'Slug',
         isActive: 'Status'
     }), []);
 
@@ -50,16 +53,25 @@ export const CategoryDetails = ({ category, updateCategory, onDirtyChange }: Cat
     };
 
     const handleFieldUpdate = (field: keyof CategoryType, value: string) => {
-        setEditValue(value);
-        updateField(field, value);
+        // Slugs are kept URL-safe while typing.
+        const next = field === 'slug' ? cleanSlugInput(value) : value;
+        setEditValue(next);
+        updateField(field, next);
     };
 
     const handleFinalSave = async () => {
+        const slug = (localData.slug || '').trim();
+        const problem = slugError(slug);
+        if (problem) {
+            toast.error(`Slug: ${problem}`);
+            return;
+        }
         setIsSaving(true);
         try {
             await updateCategory(category.id, {
                 name: localData.name,
                 description: localData.description || '',
+                slug,
                 isActive: localData.isActive
             });
         } catch (error) {
@@ -147,19 +159,12 @@ export const CategoryDetails = ({ category, updateCategory, onDirtyChange }: Cat
                     </div>
                 </Cell>
 
-                {category.slug && (
-                    <>
-                        <Cell>
-                            <FieldLabel>Slug</FieldLabel>
-                            <div className="flex items-center gap-2">
-                                <span className="font-mono text-[11.5px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-gray-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-gray-700">
-                                    {category.slug}
-                                </span>
-                            </div>
-                        </Cell>
-                        <Cell />
-                    </>
-                )}
+                {/* Slug: the customer URL is /category/<slug>; changing it breaks old links. */}
+                <Cell>
+                    {renderCellField('Slug', 'slug', localData.slug)}
+                    <p className="mt-1 text-[11px] text-slate-400">URL: /category/{localData.slug || '…'}</p>
+                </Cell>
+                <Cell />
             </FieldGrid>
 
             <SectionLabel>Description</SectionLabel>

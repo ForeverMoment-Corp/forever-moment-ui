@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { SubCategoryDetails } from './SubCategoryDetails';
 import { SubCategoryLocationTab } from './SubCategoryLocationTab';
 import { SubCategoryImages } from './SubCategoryImages';
+import { SubCategoryToolbar } from './SubCategoryToolbar';
 import { EditableStatusBadge } from '@/components/common/EditableStatusBadge';
 import { RowActions } from '@/components/common/RowActions';
 import { Image as ImageIcon } from 'lucide-react';
@@ -37,7 +38,13 @@ export const SubCategorySplitView = ({
     updateSubCategoryMediaAttachment,
     toggleSubCategoryMediaActive,
     setPrimarySubCategoryMedia,
-    uploadSubCategoryMedia
+    uploadSubCategoryMedia,
+    handleDragReorder,
+    categoryFilter,
+    setCategoryFilter,
+    filteredCount,
+    onFindBySlug,
+    onMoveToCategory
 }: any) => {
 
     /**
@@ -182,6 +189,7 @@ export const SubCategorySplitView = ({
                     subCategory={sc}
                     categories={categories}
                     updateSubCategory={updateSubCategory}
+                    onMoveToCategory={onMoveToCategory}
                     onDirtyChange={dirtyState.handleDirtyChange}
                 />
             );
@@ -221,7 +229,7 @@ export const SubCategorySplitView = ({
         }
         return null;
     }, [
-        updateSubCategory, locations, associateLocation, disassociateLocation,
+        updateSubCategory, onMoveToCategory, locations, associateLocation, disassociateLocation,
         subCategoryLocationLinks, loadingSubCategoryLinks, getSubCategoryLocationLinks, getLocationData,
         categories, subCategoryMedia, getSubCategoryMedia, images, getImages,
         attachSubCategoryMedia, detachSubCategoryMedia, setPrimarySubCategoryMedia,
@@ -255,6 +263,16 @@ export const SubCategorySplitView = ({
         })) || [];
     }, [categories]);
 
+    const renderStatsRow = useMemo(() => () => (
+        <SubCategoryToolbar
+            categories={categories}
+            categoryFilter={categoryFilter ?? null}
+            setCategoryFilter={setCategoryFilter}
+            filteredCount={filteredCount ?? null}
+            onFindBySlug={onFindBySlug}
+        />
+    ), [categories, categoryFilter, setCategoryFilter, filteredCount, onFindBySlug]);
+
     return (
         <CrudSplitViewLayout
             data={subCategories || []}
@@ -265,6 +283,8 @@ export const SubCategorySplitView = ({
             onSelectItem={setSelectedSubCategory}
             columns={columns}
             keyExtractor={(item: any) => item.id}
+            onDragReorder={handleDragReorder}
+            renderStatsRow={renderStatsRow}
             renderListItem={renderListItem}
             tabs={[
                 { id: TABS.GENERAL.id, label: TABS.GENERAL.labelShort },

@@ -33,6 +33,7 @@ import { timelineRoutes } from '@/features/calendar-timeline/pages/routes';
 import { logsRoutes } from '@/features/activity-logs/pages/routes';
 import { cmsRoutes } from '@/features/cms/pages/routes';
 import { faqRoutes } from '@/features/faq/pages/routes';
+import { systemRoutes } from '@/features/system/pages/routes';
 
 export const adminRoutes = [
     ...dashboardRoutes,
@@ -70,4 +71,5 @@ export const adminRoutes = [
     ...logsRoutes,
     ...cmsRoutes,
     ...faqRoutes,
+    ...systemRoutes,
 ];

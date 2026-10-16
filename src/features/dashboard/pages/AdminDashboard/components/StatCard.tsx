@@ -6,9 +6,11 @@ interface StatCardProps {
     delta?: string;
     icon: ElementType;
     primary?: boolean;
+    /** Shows a pulsing placeholder instead of the value. */
+    loading?: boolean;
 }
 
-export const StatCard = ({ label, value, delta, icon: Icon, primary }: StatCardProps) => {
+export const StatCard = ({ label, value, delta, icon: Icon, primary, loading }: StatCardProps) => {
     return (
         <div
             className={
@@ -24,7 +26,11 @@ export const StatCard = ({ label, value, delta, icon: Icon, primary }: StatCardP
             >
                 <Icon size={18} className={primary ? 'text-white' : 'text-accent'} />
             </div>
-            <p className={`text-2xl font-bold ${primary ? 'text-white' : 'text-gray-900 dark:text-white'}`}>{value}</p>
+            {loading ? (
+                <div className={`h-8 w-20 rounded-md animate-pulse ${primary ? 'bg-white/25' : 'bg-slate-200 dark:bg-gray-700'}`} />
+            ) : (
+                <p className={`text-2xl font-bold ${primary ? 'text-white' : 'text-gray-900 dark:text-white'}`}>{value}</p>
+            )}
             <p className={`text-sm font-semibold mt-0.5 ${primary ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'}`}>
                 {label}
             </p>

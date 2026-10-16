@@ -10,11 +10,14 @@ import type { SlotType } from './Slot';
 interface SlotDetailsProps {
     slot: SlotType;
     updateSlot: (id: number, data: any) => Promise<any>;
+    /** PATCH /admin/timeslots/{id}/toggle — status is applied immediately, not via the save footer. */
+    toggleSlotActive: (id: number) => Promise<any>;
     onDirtyChange?: (isDirty: boolean, changes: any[]) => void;
 }
 
-export const SlotDetails = ({ slot, updateSlot, onDirtyChange }: SlotDetailsProps) => {
+export const SlotDetails = ({ slot, updateSlot, toggleSlotActive, onDirtyChange }: SlotDetailsProps) => {
     const [editingField, setEditingField] = useState<string | null>(null);
+    const [isToggling, setIsToggling] = useState(false);
     const [editValue, setEditValue] = useState<any>(null);
     const [isSaving, setIsSaving] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -29,8 +32,7 @@ export const SlotDetails = ({ slot, updateSlot, onDirtyChange }: SlotDetailsProp
     const fieldMapping = useMemo(() => ({
         label: 'Label',
         startTime: 'Start Time',
-        endTime: 'End Time',
-        isActive: 'Status'
+        endTime: 'End Time'
     }), []);
 
     const {
@@ -85,7 +87,8 @@ export const SlotDetails = ({ slot, updateSlot, onDirtyChange }: SlotDetailsProp
     const handleSave = async () => {
         setIsSaving(true);
         try {
-            await updateSlot(slot.id, localData);
+            // isActive comes from the slot itself: status changes go through the toggle endpoint.
+            await updateSlot(slot.id, { ...localData, isActive: slot.isActive });
         } catch (e) {
             console.error("Failed to update slot", e);
         } finally {
@@ -159,14 +162,22 @@ export const SlotDetails = ({ slot, updateSlot, onDirtyChange }: SlotDetailsProp
                     {renderCellField('Label', 'label', localData.label)}
                     <Cell>
                         <FieldLabel>Status</FieldLabel>
-                        <div className="flex items-center -mx-1 mt-1">
+                        <div className={cn("flex items-center -mx-1 mt-1", isToggling && "opacity-60 pointer-events-none")}>
                             <EditableStatusBadge
-                                status={localData.isActive ? 'true' : 'false'}
+                                status={slot.isActive ? 'true' : 'false'}
                                 options={[
                                     { label: 'Active', value: 'true' },
                                     { label: 'Inactive', value: 'false' }
                                 ]}
-                                onChange={(val) => updateField('isActive', val === 'true')}
+                                onChange={async (val) => {
+                                    if ((val === 'true') === Boolean(slot.isActive)) return;
+                                    setIsToggling(true);
+                                    try {
+                                        await toggleSlotActive(slot.id);
+                                    } catch { /* the action reports the error */ } finally {
+                                        setIsToggling(false);
+                                    }
+                                }}
                             />
                         </div>
                     </Cell>

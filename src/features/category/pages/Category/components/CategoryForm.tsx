@@ -4,21 +4,47 @@ import { Loader2 } from 'lucide-react';
 import { Dropdown } from '@/components/common/Dropdown';
 import { Input } from '@/components/common/Input';
 import { Textarea } from '@/components/common/Textarea';
+import { SlugInput } from '@/components/common/SlugInput';
+import { slugError, slugify } from '@/utils/slug';
+
+export interface CategoryFormData {
+    name: string;
+    description: string;
+    slug: string;
+    isActive: boolean;
+}
 
 interface CategoryFormProps {
-    initialData?: { name: string; description?: string; isActive: boolean };
-    onSubmit: (data: { name: string; description: string; isActive: boolean }) => void;
+    initialData?: { name: string; description?: string; slug?: string; isActive: boolean };
+    onSubmit: (data: CategoryFormData) => void;
     onCancel: () => void;
     submitLabel: string;
     isLoading?: boolean;
+    /** Other categories, to stop two using the same slug. */
+    existing?: { id: number; slug?: string | null }[];
+    currentId?: number | null;
 }
 
-export const CategoryForm = ({ initialData, onSubmit, onCancel, submitLabel, isLoading }: CategoryFormProps) => {
-    const [formData, setFormData] = useState(initialData || { name: '', description: '', isActive: true });
+export const CategoryForm = ({ initialData, onSubmit, onCancel, submitLabel, isLoading, existing = [], currentId }: CategoryFormProps) => {
+    const [formData, setFormData] = useState<CategoryFormData>({
+        name: initialData?.name || '',
+        description: initialData?.description || '',
+        slug: initialData?.slug || '',
+        isActive: initialData?.isActive ?? true,
+    });
+    // New categories (or ones without a slug) follow the name; an existing slug stays put so live URLs don't change.
+    const [autoSlug, setAutoSlug] = useState(!initialData?.slug);
+    const [touched, setTouched] = useState(false);
+
+    const slug = autoSlug ? slugify(formData.name) : formData.slug;
+    const taken = !!slug && existing.some((c) => c.id !== currentId && (c.slug || '').toLowerCase() === slug);
+    const error = slugError(slug, { taken });
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        onSubmit({ ...formData, description: formData.description || '' });
+        setTouched(true);
+        if (error) return;
+        onSubmit({ ...formData, slug, description: formData.description || '' });
     };
 
     return (
@@ -38,6 +64,18 @@ export const CategoryForm = ({ initialData, onSubmit, onCancel, submitLabel, isL
                     disabled={isLoading}
                 />
             </div>
+            <SlugInput
+                value={slug}
+                onChange={(value) => setFormData({ ...formData, slug: value })}
+                auto={autoSlug}
+                onAutoChange={(auto) => {
+                    if (!auto) setFormData((f) => ({ ...f, slug }));
+                    setAutoSlug(auto);
+                }}
+                pathPrefix="/category/"
+                error={touched || taken ? error : null}
+                disabled={isLoading}
+            />
             <div>
                 <Textarea
                     label="Description"

@@ -13,6 +13,13 @@ export const ImageViewManager = ({
     currentMetadata,
     currentPreviewUrl,
     fetchedImageUrl,
+    checkedIds,
+    onToggleChecked,
+    onSelectAll,
+    onClearChecked,
+    onBatchDelete,
+    onBatchDownload,
+    batchAction,
 }: any) => {
     const handleSelectImage = (img: any) => {
         setSelectedImage(img);
@@ -43,6 +50,13 @@ export const ImageViewManager = ({
             currentMetadata={currentMetadata}
             currentPreviewUrl={activePreviewUrl}
             loading={loading}
+            checkedIds={checkedIds}
+            onToggleChecked={onToggleChecked}
+            onSelectAll={onSelectAll}
+            onClearChecked={onClearChecked}
+            onBatchDelete={onBatchDelete}
+            onBatchDownload={onBatchDownload}
+            batchAction={batchAction}
         />
     );
 };

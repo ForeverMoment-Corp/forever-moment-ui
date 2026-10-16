@@ -93,7 +93,7 @@ export const LocationCard: React.FC<LocationCardProps> = ({
             </div>
 
             {el.mapperId != null && (
-                <LocationPincodes mapperId={el.mapperId} locationId={el.locationId} />
+                <LocationPincodes mapperId={el.mapperId} locationId={el.locationId} initialMode={el.pincodeRestrictionType} />
             )}
 
             {/* Associated Time Slots Section */}

@@ -8,6 +8,27 @@ export const fetchExperienceByIdApi = async (id: number) => {
     return await axios.get(`/admin/experiences/${id}`);
 };
 
+/**
+ * GET /admin/experiences/subcategory/{subCategoryId} — highlight rows (same shape as the full
+ * list). The backend answers 404 when the sub-category has no experiences, so 404 is accepted
+ * here (no global error toast) and the caller treats it as an empty list.
+ */
+export const fetchExperiencesBySubCategoryApi = async (subCategoryId: number) => {
+    return await axios.get(`/admin/experiences/subcategory/${subCategoryId}`, {
+        validateStatus: (status) => (status >= 200 && status < 300) || status === 404,
+    });
+};
+
+/**
+ * GET /admin/experiences/slug/{slug}. A 404 means the slug is free, so it is accepted as a
+ * normal response (status 404) instead of going through the global error toast.
+ */
+export const fetchExperienceBySlugApi = async (slug: string) => {
+    return await axios.get(`/admin/experiences/slug/${encodeURIComponent(slug)}`, {
+        validateStatus: (status) => (status >= 200 && status < 300) || status === 404,
+    });
+};
+
 export const createExperienceApi = async (data: any) => {
     return await axios.post('/admin/experiences', data);
 };
@@ -83,6 +104,17 @@ export const associateAddonApi = async (experienceId: number, addonId: number, d
     return await axios.post(`/admin/experiences/${experienceId}/addons/${addonId}`, {}, { params: data });
 };
 
+export interface BulkAttachAddonItem {
+    addonId: number;
+    priceOverride?: number;
+    isFree?: boolean;
+}
+
+/** POST /admin/experiences/{experienceId}/addons/bulk-attach — returns `{ attached: [], skipped: [] }`. */
+export const bulkAttachAddonsApi = async (experienceId: number, items: BulkAttachAddonItem[]) => {
+    return await axios.post(`/admin/experiences/${experienceId}/addons/bulk-attach`, { items });
+};
+
 export const disassociateAddonApi = async (experienceId: number, addonId: number) => {
     return await axios.delete(`/admin/experiences/${experienceId}/addons/${addonId}`);
 };
@@ -155,9 +187,19 @@ export const fetchExperienceLocationPincodesApi = async (mapperId: number) => {
     return await axios.get(`/admin/locations/experience-mappings/${mapperId}/pincodes`);
 };
 
-/** Replaces the whole whitelist; an empty array clears every restriction. */
-export const replaceExperienceLocationPincodesApi = async (mapperId: number, pincodeIds: number[]) => {
-    return await axios.put(`/admin/locations/experience-mappings/${mapperId}/pincodes`, pincodeIds);
+export type PincodeRestrictionMode = 'WHITELIST' | 'BLACKLIST';
+
+/**
+ * Replaces the whole restriction set; an empty array clears every restriction.
+ * `mode` WHITELIST (backend default) allows only the selected pincodes, BLACKLIST excludes them.
+ * Omitting `mode` keeps the previous request (no query param → backend default WHITELIST).
+ */
+export const replaceExperienceLocationPincodesApi = async (mapperId: number, pincodeIds: number[], mode?: PincodeRestrictionMode) => {
+    return await axios.put(
+        `/admin/locations/experience-mappings/${mapperId}/pincodes`,
+        pincodeIds,
+        mode ? { params: { mode } } : undefined
+    );
 };
 
 export const removeExperienceLocationPincodeApi = async (mapperId: number, pincodeId: number) => {

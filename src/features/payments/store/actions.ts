@@ -1,16 +1,23 @@
+import type { Dispatch } from '@reduxjs/toolkit';
+import { apiErrorMessage } from '@/utils/serviceApi';
 import * as types from './action-types';
 import * as api from './api';
+import type { PaymentFilters } from './api';
 
-export const getPaymentsData = () => async (dispatch: any) => {
-    dispatch({ type: types.GET_PAYMENTS_DATA });
+/** Loads one server page of payments. `filters` replaces the stored filters (page included). */
+export const getPayments = (filters: PaymentFilters, isBackground: boolean = false) => async (dispatch: Dispatch) => {
+    dispatch({ type: types.GET_PAYMENTS, payload: { filters, isBackground } });
     try {
-        const response = await api.fetchPayments();
-        dispatch({ type: types.GET_PAYMENTS_DATA_SUCCESS, payload: response });
+        const page = await api.fetchPaymentsApi(filters);
+        dispatch({ type: types.GET_PAYMENTS_SUCCESS, payload: page });
     } catch (error) {
-        dispatch({ type: types.GET_PAYMENTS_DATA_FAILURE, payload: error });
+        dispatch({
+            type: types.GET_PAYMENTS_FAILURE,
+            payload: apiErrorMessage(error, 'Failed to fetch payments'),
+        });
     }
 };
 
-export const resetStatus = () => ({
+export const resetPaymentsStatus = () => ({
     type: types.RESET_STATUS,
 });

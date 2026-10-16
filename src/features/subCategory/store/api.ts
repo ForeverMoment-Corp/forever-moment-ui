@@ -75,3 +75,23 @@ export const uploadSubCategoryMediaApi = async (
         },
     });
 };
+
+/** PATCH /admin/subcategories/reorder {id, newPosition} (1-based, same contract as categories). */
+export const reorderSubCategoryApi = async (data: { id: number; newPosition: number }) => {
+    return await Http.patch('/admin/subcategories/reorder', data);
+};
+
+/** PUT /admin/subcategories/{id}/associate/{categoryId} — moves the sub-category under another category. */
+export const associateSubCategoryToCategoryApi = async (id: number, categoryId: number) => {
+    return await Http.put(`/admin/subcategories/${id}/associate/${categoryId}`);
+};
+
+/** GET /admin/subcategories/category/{categoryId} — sub-categories of one category. */
+export const fetchSubCategoriesByCategoryApi = async (categoryId: number) => {
+    return await Http.get(`/admin/subcategories/category/${categoryId}`);
+};
+
+/** GET /admin/subcategories/slug/{slug} — 404 (globally toasted) when no sub-category has the slug. */
+export const fetchSubCategoryBySlugApi = async (slug: string) => {
+    return await Http.get(`/admin/subcategories/slug/${encodeURIComponent(slug)}`);
+};

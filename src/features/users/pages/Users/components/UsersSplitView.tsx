@@ -1,10 +1,19 @@
 import { useCallback } from 'react';
+import { UserX } from 'lucide-react';
 import { UserDetails } from './UserDetails';
+import { UserRolesTab } from './UserRolesTab';
+import { UserBookingsTab } from './UserBookingsTab';
 import { RowActions } from '@/components/common/RowActions';
 import { cn } from '@/utils/cn';
 import { CrudSplitViewLayout } from '@/components/common/CrudSplitViewLayout';
 import { TABS, ITEM_ID_PREFIX } from '@/config/constants';
 import type { UserType } from './Users';
+
+// Extra detail tabs for this feature only
+const USER_TABS = {
+    ROLES: { id: 'roles', label: 'Roles' },
+    BOOKINGS: { id: 'bookings', label: 'Bookings' },
+};
 
 // Super admin accounts are protected: no edit/delete from the users table.
 const isSuperAdmin = (user: any, roles: any[]) => {
@@ -18,6 +27,7 @@ export const UsersSplitView = ({
     roles,
     handleOpenModal,
     handleDeleteClick,
+    handleDeleteAccountClick,
     selectedUser,
     setSelectedUser,
     loading,
@@ -69,13 +79,21 @@ export const UsersSplitView = ({
         {
             header: 'Actions',
             preventRowClick: true,
-            className: 'w-[10%] min-w-[80px] px-3 text-right',
+            className: 'w-[10%] min-w-[120px] px-3 text-right',
             render: (u: any) => isSuperAdmin(u, roles) ? null : (
-                <div onClick={(e) => e.stopPropagation()}>
+                <div onClick={(e) => e.stopPropagation()} className="flex justify-end gap-1.5">
+                    {/* Edit + "Delete profile" (keeps the login) */}
                     <RowActions
                         onEdit={() => handleOpenModal(u)}
                         onDelete={() => handleDeleteClick(u.id)}
                     />
+                    <button
+                        onClick={(e) => { e.stopPropagation(); handleDeleteAccountClick(u); }}
+                        title="Delete account & login"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 dark:border-gray-700 bg-transparent text-slate-500 dark:text-slate-400 cursor-pointer transition-all hover:border-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:border-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                    >
+                        <UserX size={14} />
+                    </button>
                 </div>
             )
         }
@@ -126,6 +144,7 @@ export const UsersSplitView = ({
             const activeRoleIds = user?.roleIds && user.roleIds.length > 0 ? user.roleIds : (user?.roleId != null ? [user.roleId] : []);
             const roleNames = activeRoleIds.map((id: number) => roles?.find((r: any) => r.id === id)?.roleName).filter(Boolean).join(', ');
             const selectedRoleNameStr = roleNames || user?.role || '-';
+            const isProtected = isSuperAdmin(user, roles);
 
             return (
                 <UserDetails
@@ -133,11 +152,19 @@ export const UsersSplitView = ({
                     onEdit={() => handleOpenModal(user)}
                     updateUser={updateUser}
                     onDirtyChange={dirtyState.handleDirtyChange}
+                    onDeleteProfile={isProtected ? undefined : () => handleDeleteClick(user.id)}
+                    onDeleteAccount={isProtected ? undefined : () => handleDeleteAccountClick(user)}
                 />
             );
         }
+        if (activeTab === USER_TABS.ROLES.id) {
+            return <UserRolesTab userId={user.id} />;
+        }
+        if (activeTab === USER_TABS.BOOKINGS.id) {
+            return <UserBookingsTab key={user.id} userId={user.id} />;
+        }
         return null;
-    }, [handleOpenModal, updateUser, roles]);
+    }, [handleOpenModal, handleDeleteClick, handleDeleteAccountClick, updateUser, roles]);
 
     const customFilter = useCallback((u: UserType, activeFilters: Record<string, string[]>) => {
         let matchStatus = true;
@@ -167,7 +194,11 @@ export const UsersSplitView = ({
             columns={columns}
             keyExtractor={(item: any) => item.id}
             renderListItem={renderListItem as any}
-            tabs={[{ id: TABS.GENERAL.id, label: TABS.GENERAL.labelShort }]}
+            tabs={[
+                { id: TABS.GENERAL.id, label: TABS.GENERAL.labelShort },
+                USER_TABS.ROLES,
+                USER_TABS.BOOKINGS,
+            ]}
             renderDetailsPanel={renderDetailsPanel}
             filterConfig={[
                 {

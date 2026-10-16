@@ -5,7 +5,13 @@ const initialState = {
     loading: false,
     error: null,
     status: 'IDLE',
+    /** Result of the server-side label search / time-range filter; null when no filter is active. */
+    filtered: null as any[] | null,
+    filtering: false,
 };
+
+const flipActive = (list: any[] | null, id: number) =>
+    Array.isArray(list) ? list.map((s: any) => (s.id === id ? { ...s, isActive: !s.isActive } : s)) : list;
 
 export const slotReducer = (state = initialState, action: any) => {
     switch (action.type) {
@@ -33,6 +39,22 @@ export const slotReducer = (state = initialState, action: any) => {
             return { ...state, loading: true, status: types.UPDATE_SLOT, error: null };
         case types.UPDATE_SLOT_SUCCESS:
             return { ...state, loading: false, status: types.UPDATE_SLOT_SUCCESS };
+
+        case types.TOGGLE_SLOT_SUCCESS:
+            return {
+                ...state,
+                data: flipActive(state.data, action.payload) as any,
+                filtered: flipActive(state.filtered, action.payload),
+            };
+
+        case types.FILTER_SLOTS:
+            return { ...state, filtering: true };
+        case types.FILTER_SLOTS_SUCCESS:
+            return { ...state, filtering: false, filtered: action.payload };
+        case types.FILTER_SLOTS_FAILURE:
+            return { ...state, filtering: false, filtered: [] };
+        case types.CLEAR_SLOT_FILTER:
+            return { ...state, filtering: false, filtered: null };
 
         case types.RESET_SLOT_STATUS:
             return { ...state, status: 'IDLE', error: null };

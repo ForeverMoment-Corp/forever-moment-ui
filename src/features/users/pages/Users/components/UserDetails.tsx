@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { Dropdown } from '@/components/common/Dropdown';
-import { Ban } from 'lucide-react';
+import { Ban, Trash2, UserX } from 'lucide-react';
 import { TabFooter } from '@/components/common/TabFooter';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { cn } from '@/utils/cn';
@@ -11,9 +11,13 @@ interface UserDetailsProps {
     onEdit: () => void;
     updateUser: (id: number, data: any) => Promise<any>;
     onDirtyChange?: (isDirty: boolean, changes: any[]) => void;
+    /** DELETE /admin/user/profile/{id}: removes the profile, keeps the login. Omitted for protected users. */
+    onDeleteProfile?: () => void;
+    /** POST /admin/user/deleteAccount: removes the profile and the login. Omitted for protected users. */
+    onDeleteAccount?: () => void;
 }
 
-export const UserDetails = ({ user, updateUser, onDirtyChange }: UserDetailsProps) => {
+export const UserDetails = ({ user, updateUser, onDirtyChange, onDeleteProfile, onDeleteAccount }: UserDetailsProps) => {
     const [editingField, setEditingField] = useState<string | null>(null);
     const [editValue, setEditValue] = useState<string>('');
     const [isSaving, setIsSaving] = useState(false);
@@ -161,6 +165,42 @@ export const UserDetails = ({ user, updateUser, onDirtyChange }: UserDetailsProp
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {renderEditableField('City', 'preferredCity', localData.preferredCity)}
             </div>
+
+            {(onDeleteProfile || onDeleteAccount) && (
+                <div className="mt-6 rounded-xl border border-red-200 dark:border-red-900/40 overflow-hidden">
+                    <div className="px-3 py-2 bg-red-50 dark:bg-red-900/10 text-[10px] font-semibold tracking-[0.09em] uppercase text-red-600 dark:text-red-400">
+                        Danger zone
+                    </div>
+                    {onDeleteProfile && (
+                        <div className="flex items-center gap-3 px-3 py-3 border-t border-red-100 dark:border-red-900/30">
+                            <div className="flex-1 min-w-0">
+                                <div className="text-[13.5px] font-semibold text-slate-900 dark:text-white">Delete profile</div>
+                                <div className="text-[12.5px] text-slate-500 dark:text-slate-400">Removes the profile only. The login account is kept.</div>
+                            </div>
+                            <button
+                                onClick={onDeleteProfile}
+                                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-red-200 bg-white text-[13px] font-semibold text-red-600 transition-all hover:bg-red-50 dark:border-red-900/50 dark:bg-gray-900 dark:text-red-400 dark:hover:bg-red-900/20"
+                            >
+                                <Trash2 size={14} /> Delete profile
+                            </button>
+                        </div>
+                    )}
+                    {onDeleteAccount && (
+                        <div className="flex items-center gap-3 px-3 py-3 border-t border-red-100 dark:border-red-900/30">
+                            <div className="flex-1 min-w-0">
+                                <div className="text-[13.5px] font-semibold text-slate-900 dark:text-white">Delete account & login</div>
+                                <div className="text-[12.5px] text-slate-500 dark:text-slate-400">Permanently removes the profile and the login. The user can no longer sign in.</div>
+                            </div>
+                            <button
+                                onClick={onDeleteAccount}
+                                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-red-600 text-[13px] font-semibold text-white transition-all hover:bg-red-700"
+                            >
+                                <UserX size={14} /> Delete account
+                            </button>
+                        </div>
+                    )}
+                </div>
+            )}
 
             <TabFooter
                 isDirty={isDirty}

@@ -1,8 +1,3 @@
-export const fetchDashboardData = async () => {
-    // Mock API call
-    return new Promise((resolve) => {
-        setTimeout(() => {
-            resolve({ message: 'Dashboard Data' });
-        }, 1000);
-    });
-};
+// Dashboard KPIs come from the booking service.
+export { fetchBookingMetricsApi } from '@/features/bookings/store/api';
+export type { BookingMetrics } from '@/features/bookings/store/api';

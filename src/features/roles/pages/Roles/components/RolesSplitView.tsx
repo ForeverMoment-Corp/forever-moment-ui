@@ -1,12 +1,26 @@
 import { useCallback } from 'react';
 import { RoleDetails } from './RoleDetails';
+import { RoleUsersTab } from './RoleUsersTab';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { EditableStatusBadge } from '@/components/common/EditableStatusBadge';
 import { RowActions } from '@/components/common/RowActions';
-import { Shield } from 'lucide-react';
+import { CheckCircle2, Layers, Lock } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { CrudSplitViewLayout } from '@/components/common/CrudSplitViewLayout';
 import { TABS, ITEM_ID_PREFIX } from '@/config/constants';
 import type { RoleType } from './Roles';
+import { isProtectedRole, type RoleView } from '@/features/roles/store/api';
+
+// Extra detail tab for this feature only
+const ROLE_TABS = {
+    USERS: { id: 'users', label: 'Users' },
+};
+
+const VIEW_OPTIONS: { id: RoleView; label: string; icon: React.ElementType; hint: string }[] = [
+    { id: 'all', label: 'All', icon: Layers, hint: 'GET /admin/roles' },
+    { id: 'active', label: 'Active', icon: CheckCircle2, hint: 'Only active roles' },
+    { id: 'system', label: 'System', icon: Lock, hint: 'Built-in system roles' },
+];
 
 export const RolesSplitView = ({
     roles,
@@ -15,7 +29,11 @@ export const RolesSplitView = ({
     selectedRole,
     setSelectedRole,
     loading,
-    updateRole
+    updateRole,
+    view = 'all',
+    onViewChange,
+    onToggleActive,
+    togglingId,
 }: any) => {
 
     const columns = [
@@ -33,6 +51,7 @@ export const RolesSplitView = ({
                         {`${ITEM_ID_PREFIX}-${r.id}`}
                     </div>
                     <span>{r.roleName}</span>
+                    {r.systemRole && <StatusBadge status="System" variant="info" />}
                 </div>
             )
         },
@@ -51,21 +70,14 @@ export const RolesSplitView = ({
             preventRowClick: true,
             className: 'w-[15%] min-w-[100px] px-3 text-left',
             render: (r: any) => (
-                <EditableStatusBadge
-                    status={r.active ? 'Active' : 'Inactive'}
-                    options={['Active', 'Inactive']}
-                    onChange={async (val) => {
-                        const newStatus = val === 'Active';
-                        if (newStatus === r.active) return;
-                        try {
-                            await updateRole(r.id, {
-                                roleName: r.roleName,
-                                description: r.description,
-                                active: newStatus
-                            });
-                        } catch (e) { console.error(e); }
-                    }}
-                />
+                <div className={cn(togglingId === r.id && 'opacity-50 pointer-events-none')}>
+                    {/* PATCH /admin/roles/{id}/activate | /deactivate (deactivation is confirmed first) */}
+                    <EditableStatusBadge
+                        status={r.active ? 'Active' : 'Inactive'}
+                        options={['Active', 'Inactive']}
+                        onChange={isProtectedRole(r) ? undefined : (val) => onToggleActive(r, val === 'Active')}
+                    />
+                </div>
             )
         },
         {
@@ -124,11 +136,46 @@ export const RolesSplitView = ({
                     role={r}
                     updateRole={updateRole}
                     onDirtyChange={dirtyState.handleDirtyChange}
+                    onToggleActive={(active: boolean) => onToggleActive(r, active)}
+                    isToggling={togglingId === r.id}
                 />
             );
         }
+        if (activeTab === ROLE_TABS.USERS.id) {
+            return <RoleUsersTab roleId={r.id} />;
+        }
         return null;
-    }, [updateRole]);
+    }, [updateRole, onToggleActive, togglingId]);
+
+    // Server-side view filter: switches which endpoint loads the list
+    const renderStatsRow = useCallback(() => (
+        <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[12px] font-medium text-slate-500 dark:text-slate-400">View</span>
+            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 dark:border-gray-700 dark:bg-gray-900">
+                {VIEW_OPTIONS.map(opt => {
+                    const Icon = opt.icon;
+                    const isActive = view === opt.id;
+                    return (
+                        <button
+                            key={opt.id}
+                            type="button"
+                            title={opt.hint}
+                            onClick={() => !isActive && onViewChange?.(opt.id)}
+                            className={cn(
+                                "inline-flex items-center gap-1.5 h-7 px-3 rounded-md text-[13px] font-medium transition-all",
+                                isActive
+                                    ? "bg-[var(--accent-light)] text-[var(--accent)] shadow-[0_0_0_1px_var(--accent-ring)]"
+                                    : "text-slate-600 hover:text-[var(--accent)] dark:text-slate-300"
+                            )}
+                        >
+                            <Icon size={13} />
+                            {opt.label}
+                        </button>
+                    );
+                })}
+            </div>
+        </div>
+    ), [view, onViewChange]);
 
     const customFilter = useCallback((r: RoleType, activeFilters: Record<string, string[]>) => {
         let matchStatus = true;
@@ -155,8 +202,9 @@ export const RolesSplitView = ({
             columns={columns}
             keyExtractor={(item: any) => item.id}
             renderListItem={renderListItem}
-            tabs={[{ id: TABS.GENERAL.id, label: TABS.GENERAL.labelShort }]}
+            tabs={[{ id: TABS.GENERAL.id, label: TABS.GENERAL.labelShort }, ROLE_TABS.USERS]}
             renderDetailsPanel={renderDetailsPanel}
+            renderStatsRow={renderStatsRow}
             filterConfig={[
                 {
                     id: 'status',

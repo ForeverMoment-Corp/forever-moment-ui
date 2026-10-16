@@ -1,8 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { SlotDetails } from './SlotDetails';
+import { SlotFilterToolbar } from './SlotFilterToolbar';
+import { useSlotServerFilter } from './useSlotServerFilter';
 import { EditableStatusBadge } from '@/components/common/EditableStatusBadge';
 import { RowActions } from '@/components/common/RowActions';
-import { Clock } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { CrudSplitViewLayout } from '@/components/common/CrudSplitViewLayout';
 
@@ -15,8 +16,20 @@ export const SlotSplitView = ({
     selectedSlot,
     setSelectedSlot,
     loading,
-    updateSlot
+    updateSlot,
+    toggleSlotActive,
+    handleDragReorder,
+    filtered,
+    filtering,
+    searchSlots,
+    getSlotsByTimeRange,
+    clearSlotFilter
 }: any) => {
+    const serverFilter = useSlotServerFilter({ searchSlots, getSlotsByTimeRange, clearSlotFilter });
+    // While a server filter is active the table shows its result; drag reorder is disabled
+    // because positions are global and a filtered subset cannot express them.
+    const filterActive = serverFilter.active;
+    const visibleSlots = filterActive && Array.isArray(filtered) ? filtered : slots;
 
     const columns = [
         {
@@ -60,13 +73,8 @@ export const SlotSplitView = ({
                         const newStatus = val === 'Active';
                         if (newStatus === s.isActive) return;
                         try {
-                            await updateSlot(s.id, {
-                                label: s.label,
-                                startTime: s.startTime,
-                                endTime: s.endTime,
-                                isActive: newStatus
-                            });
-                        } catch (e) { console.error(e); }
+                            await toggleSlotActive(s.id);
+                        } catch { /* the action reports the error */ }
                     }}
                 />
             )
@@ -126,12 +134,13 @@ export const SlotSplitView = ({
                 <SlotDetails
                     slot={slot}
                     updateSlot={updateSlot}
+                    toggleSlotActive={toggleSlotActive}
                     onDirtyChange={dirtyState.handleDirtyChange}
                 />
             );
         }
         return null;
-    }, [updateSlot]);
+    }, [updateSlot, toggleSlotActive]);
 
     const customFilter = useCallback((s: any, activeFilters: Record<string, string[]>) => {
         let matchStatus = true;
@@ -146,24 +155,25 @@ export const SlotSplitView = ({
         return Boolean(s.label && s.label.toLowerCase().includes(search.toLowerCase()));
     }, []);
 
-    // Wait, let's use the object itself or ID? Above the original code had:
-    // `setSelectedSlot(s.id);` in `onRowClick` but wait! The data source passed to `SlotDetails` is `slot={selectedSlot}`. If it's an ID, `SlotDetails` wouldn't work if it expects a slot object! Wait, no, `handleOpenModal(selectedSlot)` - usually `handleOpenModal` takes the whole object!
-    // So the original code must have had a bug `setSelectedSlot(s.id)` or `selectedSlot` in `Slot` state finds the object!
-    // If we just pass `setSelectedSlot`, it's better to pass the object but wait, let's check `Slot.tsx`.
-
-    // To be safe, I will pass the object to `setSelectedSlot`, because `selectedSlot` is expected to be `null` or the object for `CrudSplitViewLayout`'s `selectedItem`.
-    // Wait, wait... "selectedItem" in `CrudSplitViewLayout` expects the same type as `data` element.
-    // If the original `Slot.tsx` maintains an ID, passing the object from `CrudSplitViewLayout` might break `Slot.tsx` state or vice versa. Let's just pass the object, but we need to fetch it if it's just an ID.
+    const renderStatsRow = useMemo(() => () => (
+        <SlotFilterToolbar
+            filter={serverFilter}
+            filtering={filtering}
+            resultCount={Array.isArray(filtered) ? filtered.length : null}
+        />
+    ), [serverFilter, filtering, filtered]);
 
     return (
         <CrudSplitViewLayout
-            data={slots || []}
-            loading={loading}
+            data={visibleSlots || []}
+            loading={loading || filtering}
             resourceName="Time Slot"
             selectedItem={typeof selectedSlot === 'string' || typeof selectedSlot === 'number' ? slots?.find((s: any) => s.id === selectedSlot) : selectedSlot}
-            onSelectItem={setSelectedSlot}
+            onSelectItem={(item: any) => setSelectedSlot(item ? item.id : null)}
             columns={columns}
             keyExtractor={(item: any) => item.id}
+            onDragReorder={filterActive ? undefined : handleDragReorder}
+            renderStatsRow={renderStatsRow}
             renderListItem={renderListItem}
             tabs={[{ id: "general", label: "General Info" }]}
             renderDetailsPanel={renderDetailsPanel}

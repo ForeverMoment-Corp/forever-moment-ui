@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Loader2, MapPin } from 'lucide-react';
+import { useDispatch } from 'react-redux';
 import { AssociationList } from '@/components/common/AssociationList';
+import { toggleLocationCategoryMapping } from '@/features/location/store/actions';
+import { MappingActiveList } from '@/features/location/pages/Location/components/MappingActiveList';
 
 interface CategoryLocationTabProps {
     category: any;
@@ -47,6 +50,25 @@ export const CategoryLocationTab: React.FC<CategoryLocationTabProps> = ({
         [categoryLocationLinks, category?.id]
     );
 
+    const dispatch = useDispatch<any>();
+
+    // This category's junction rows (id = mapperId) with their per-location active flag.
+    const mappingRows = useMemo(
+        () => (categoryLocationLinks || [])
+            .filter((link: any) => String(link.categoryId) === String(category?.id) && link.id != null && link.locationId != null)
+            .map((link: any) => {
+                const loc = (allLocations || []).find((l: any) => String(l.id) === String(link.locationId));
+                return {
+                    mapperId: link.id,
+                    locationId: link.locationId,
+                    title: link.locationName || loc?.name || `Location #${link.locationId}`,
+                    subtitle: loc?.city || undefined,
+                    isActive: Boolean(link.isActive ?? link.active),
+                };
+            }),
+        [categoryLocationLinks, category?.id, allLocations]
+    );
+
     const handleToggle = async (locationId: number, isAssigned: boolean) => {
         setIsToggling(true);
         try {
@@ -77,25 +99,39 @@ export const CategoryLocationTab: React.FC<CategoryLocationTabProps> = ({
     }
 
     return (
-        <AssociationList
-            items={allLocations}
-            assignedIds={assignedIds}
-            onToggle={handleToggle}
-            icon={MapPin}
-            entityName="locations"
-            searchPlaceholder="Search locations..."
-            emptyLabel="No locations found."
-            renderLabel={(loc) => ({
-                title: loc.name,
-                subtitle: loc.city || 'No city specified',
-            })}
-            searchFilter={(loc, q) => {
-                const query = q.toLowerCase();
-                return (
-                    loc.name?.toLowerCase().includes(query) ||
-                    loc.city?.toLowerCase().includes(query)
-                );
-            }}
-        />
+        <div className="flex flex-col h-full gap-3">
+            <MappingActiveList
+                rows={mappingRows}
+                icon={MapPin}
+                heading="Attached locations · visibility per location"
+                onToggle={(mapperId) => {
+                    const row = mappingRows.find((r: any) => r.mapperId === mapperId);
+                    return row ? dispatch(toggleLocationCategoryMapping(row.locationId, mapperId)) : Promise.resolve();
+                }}
+                emptyLabel="Attach a location below to manage its visibility here."
+            />
+            <div className="flex-1 min-h-0">
+                <AssociationList
+                    items={allLocations}
+                    assignedIds={assignedIds}
+                    onToggle={handleToggle}
+                    icon={MapPin}
+                    entityName="locations"
+                    searchPlaceholder="Search locations..."
+                    emptyLabel="No locations found."
+                    renderLabel={(loc) => ({
+                        title: loc.name,
+                        subtitle: loc.city || 'No city specified',
+                    })}
+                    searchFilter={(loc, q) => {
+                        const query = q.toLowerCase();
+                        return (
+                            loc.name?.toLowerCase().includes(query) ||
+                            loc.city?.toLowerCase().includes(query)
+                        );
+                    }}
+                />
+            </div>
+        </div>
     );
 };

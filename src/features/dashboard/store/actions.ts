@@ -1,15 +1,18 @@
+import type { Dispatch } from '@reduxjs/toolkit';
+import { apiErrorMessage } from '@/utils/serviceApi';
 import * as types from './action-types';
+import * as api from './api';
 
-export const getDashboardData = () => ({
-    type: types.GET_DASHBOARD_DATA,
-});
-
-export const getDashboardDataSuccess = (data: any) => ({
-    type: types.GET_DASHBOARD_DATA_SUCCESS,
-    payload: data,
-});
-
-export const getDashboardDataFailure = (error: string) => ({
-    type: types.GET_DASHBOARD_DATA_FAILURE,
-    payload: error,
-});
+/** GET /admin/bookings/metrics — `from`/`to` are ISO local date-times; omit both for all time. */
+export const getBookingMetrics = (from?: string, to?: string) => async (dispatch: Dispatch) => {
+    dispatch({ type: types.GET_BOOKING_METRICS });
+    try {
+        const metrics = await api.fetchBookingMetricsApi(from, to);
+        dispatch({ type: types.GET_BOOKING_METRICS_SUCCESS, payload: metrics });
+    } catch (error) {
+        dispatch({
+            type: types.GET_BOOKING_METRICS_FAILURE,
+            payload: apiErrorMessage(error, 'Failed to load booking metrics'),
+        });
+    }
+};

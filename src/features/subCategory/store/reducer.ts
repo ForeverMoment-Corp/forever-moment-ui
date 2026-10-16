@@ -17,6 +17,11 @@ const initialState = {
      * of `error`, and the gallery already reports its own failures.
      */
     mediaError: null as string | null,
+
+    /** Server-side "sub-categories of category X" result (GET /admin/subcategories/category/{id}). */
+    byCategory: [] as any[],
+    byCategoryFor: null as number | null,
+    byCategoryLoading: false,
 };
 
 export const subCategoryReducer = (state = initialState, action: any) => {
@@ -68,6 +73,24 @@ export const subCategoryReducer = (state = initialState, action: any) => {
 
         case types.RESET_STATUS:
             return { ...state, status: 'IDLE', error: null };
+
+        case types.GET_SUB_CATEGORIES_BY_CATEGORY: {
+            const requestedFor = action.meta?.categoryId ?? null;
+            return {
+                ...state,
+                byCategoryLoading: true,
+                byCategoryFor: requestedFor,
+                // Never show another category's rows while this one loads.
+                byCategory: requestedFor === state.byCategoryFor ? state.byCategory : [],
+            };
+        }
+        case types.GET_SUB_CATEGORIES_BY_CATEGORY_SUCCESS:
+            // Ignore a late response for a category that is no longer requested.
+            if (action.meta?.categoryId !== state.byCategoryFor) return state;
+            return { ...state, byCategoryLoading: false, byCategory: Array.isArray(action.payload) ? action.payload : [] };
+        case types.GET_SUB_CATEGORIES_BY_CATEGORY_FAILURE:
+            if (action.meta?.categoryId !== state.byCategoryFor) return state;
+            return { ...state, byCategoryLoading: false, byCategory: [] };
 
 
         // ── Sub-category media ───────────────────────────────────────────────

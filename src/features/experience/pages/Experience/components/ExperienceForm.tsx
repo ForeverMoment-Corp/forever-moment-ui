@@ -4,6 +4,7 @@ import { Dropdown } from '@/components/common/Dropdown';
 import { Input } from '@/components/common/Input';
 import { RichTextEditor } from '@/components/common/RichTextEditor';
 import { Loader2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 export interface ExperiencePayload {
     name: string;
@@ -30,9 +31,21 @@ interface ExperienceFormProps {
     subCategories: any[];
     onSubmit: (data: ExperiencePayload) => void;
     isLoading?: boolean;
+    /** Id of the experience being edited (null/undefined when creating). */
+    experienceId?: number | null;
+    /** Slug lookup (GET /admin/experiences/slug/{slug}); resolves to the owning experience or null when free. */
+    checkSlug?: (slug: string) => Promise<any | null>;
 }
 
-export const ExperienceForm = ({ initialData, subCategories, onSubmit, isLoading }: ExperienceFormProps) => {
+type SlugStatus =
+    | { state: 'idle' }
+    | { state: 'checking'; slug: string }
+    | { state: 'available'; slug: string }
+    | { state: 'taken'; slug: string; owner: any }
+    | { state: 'unknown'; slug: string };
+
+export const ExperienceForm = ({ initialData, subCategories, onSubmit, isLoading, experienceId, checkSlug }: ExperienceFormProps) => {
+    const [slugStatus, setSlugStatus] = useState<SlugStatus>({ state: 'idle' });
     const [formData, setFormData] = useState<ExperiencePayload>(initialData || {
         name: '',
         slug: '',
@@ -52,6 +65,14 @@ export const ExperienceForm = ({ initialData, subCategories, onSubmit, isLoading
         termsConditions: '',
         whatToBring: '',
     });
+
+    // Forget the previous slug check when switching between create / another experience
+    // (adjusting state during render instead of in an effect).
+    const [slugStatusFor, setSlugStatusFor] = useState(experienceId);
+    if (slugStatusFor !== experienceId) {
+        setSlugStatusFor(experienceId);
+        setSlugStatus({ state: 'idle' });
+    }
 
     useEffect(() => {
         if (initialData) {
@@ -79,10 +100,56 @@ export const ExperienceForm = ({ initialData, subCategories, onSubmit, isLoading
         }
     }, [initialData]);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    /**
+     * Looks the slug up and reports whether another experience already uses it. A 404 (free slug)
+     * is handled inside the API call, so no global error toast is shown for it. The slug is
+     * unchanged in edit mode when it equals the saved one, so no lookup is needed then.
+     */
+    const runSlugCheck = async (rawSlug: string): Promise<SlugStatus> => {
+        const slug = rawSlug.trim();
+        if (!checkSlug || !slug) return { state: 'idle' };
+        if (experienceId && initialData?.slug && slug === initialData.slug) return { state: 'available', slug };
+        setSlugStatus({ state: 'checking', slug });
+        try {
+            const owner = await checkSlug(slug);
+            const next: SlugStatus = owner && Number(owner.id) !== Number(experienceId)
+                ? { state: 'taken', slug, owner }
+                : { state: 'available', slug };
+            setSlugStatus(next);
+            return next;
+        } catch {
+            const next: SlugStatus = { state: 'unknown', slug };
+            setSlugStatus(next);
+            return next;
+        }
+    };
+
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        const slug = formData.slug.trim();
+        const status = slugStatus.state !== 'idle' && slugStatus.state !== 'checking' && slugStatus.state !== 'unknown' && slugStatus.slug === slug
+            ? slugStatus
+            : await runSlugCheck(slug);
+        if (status.state === 'taken') {
+            toast.error(`Slug "${slug}" is already used by "${status.owner?.name || `experience #${status.owner?.id}`}"`);
+            return;
+        }
         onSubmit(formData);
     };
+
+    const statusSlug = slugStatus.state === 'idle' ? null : slugStatus.slug;
+    const slugError = slugStatus.state === 'taken' && slugStatus.slug === formData.slug.trim()
+        ? `Already used by "${slugStatus.owner?.name || `experience #${slugStatus.owner?.id}`}"`
+        : undefined;
+    const slugHint = statusSlug === formData.slug.trim()
+        ? slugStatus.state === 'checking'
+            ? { text: 'Checking availability…', className: 'text-slate-400' }
+            : slugStatus.state === 'available'
+                ? { text: 'Slug is available', className: 'text-emerald-600 dark:text-emerald-400' }
+                : slugStatus.state === 'unknown'
+                    ? { text: 'Could not verify the slug — the server will validate it on save', className: 'text-amber-600 dark:text-amber-400' }
+                    : null
+        : null;
 
     const subCategoryOptions = (subCategories || []).map((cat: any) => ({
         label: cat.name,
@@ -105,14 +172,21 @@ export const ExperienceForm = ({ initialData, subCategories, onSubmit, isLoading
                     required
                     disabled={isLoading}
                 />
-                <Input
-                    label="Slug"
-                    type="text"
-                    value={formData.slug}
-                    onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                    required
-                    disabled={isLoading}
-                />
+                <div>
+                    <Input
+                        label="Slug"
+                        type="text"
+                        value={formData.slug}
+                        onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+                        onBlur={(e) => { runSlugCheck(e.target.value); }}
+                        required
+                        disabled={isLoading}
+                        error={slugError}
+                    />
+                    {!slugError && slugHint && (
+                        <p className={`mt-1 text-[11px] ${slugHint.className}`}>{slugHint.text}</p>
+                    )}
+                </div>
                 <Input
                     label="Tag Name"
                     type="text"

@@ -2,8 +2,10 @@ import * as types from './action-types';
 import {
     fetchLocationData, createLocationApi, deleteLocationApi, updateLocationApi, reorderLocationApi,
     fetchPincodeData, createPincodeApi, deletePincodeApi, updatePincodeApi,
-    fetchLocationSubCategoriesApi, fetchLocationCategoriesApi
+    fetchLocationSubCategoriesApi, fetchLocationCategoriesApi,
+    toggleLocationCategoryMappingApi, toggleLocationSubCategoryMappingApi, fetchLocationsByCityApi
 } from './api';
+import toast from 'react-hot-toast';
 
 export const getLocationData = (isBackground: boolean = false) => async (dispatch: any) => {
     if (!isBackground) {
@@ -309,5 +311,66 @@ export const getSubCategoryLocationLinks = () => async (dispatch: any, getState:
             payload: error.response?.data?.message || 'Failed to fetch sub-category locations',
         });
         throw error;
+    }
+};
+
+
+// ── Mapping active toggles / city filter ─────────────────────────────────────
+
+/** Statuses the axios interceptor already toasts globally; avoid a duplicate toast for them. */
+const GLOBALLY_TOASTED = [404, 405, 409, 413, 415];
+const toastUnlessGlobal = (error: any, fallback: string) => {
+    const status = error?.response?.status;
+    if (status && (GLOBALLY_TOASTED.includes(status) || status >= 500)) return;
+    toast.error(error?.response?.data?.msg || error?.response?.data?.message || fallback);
+};
+
+/**
+ * PATCH /admin/locations/{locationId}/categories/{mapperId}/toggle. The endpoint returns no
+ * body, so the reducer flips `isActive` on the matching row in both the selected location's
+ * `categories` and the cross-location `categoryLocationLinks` index.
+ */
+export const toggleLocationCategoryMapping = (locationId: number, mapperId: number) => async (dispatch: any) => {
+    dispatch({ type: types.TOGGLE_LOCATION_CATEGORY_MAPPING });
+    try {
+        const response = await toggleLocationCategoryMappingApi(locationId, mapperId);
+        dispatch({ type: types.TOGGLE_LOCATION_CATEGORY_MAPPING_SUCCESS, payload: { locationId, mapperId } });
+        toast.success('Category visibility updated');
+        return response.data;
+    } catch (error: any) {
+        dispatch({ type: types.TOGGLE_LOCATION_CATEGORY_MAPPING_FAILURE, payload: error?.response?.data?.message || 'Failed to toggle category mapping' });
+        toastUnlessGlobal(error, 'Failed to toggle category mapping');
+        throw error;
+    }
+};
+
+/** Same as {@link toggleLocationCategoryMapping}, for sub-category ↔ location rows. */
+export const toggleLocationSubCategoryMapping = (locationId: number, mapperId: number) => async (dispatch: any) => {
+    dispatch({ type: types.TOGGLE_LOCATION_SUB_CATEGORY_MAPPING });
+    try {
+        const response = await toggleLocationSubCategoryMappingApi(locationId, mapperId);
+        dispatch({ type: types.TOGGLE_LOCATION_SUB_CATEGORY_MAPPING_SUCCESS, payload: { locationId, mapperId } });
+        toast.success('Sub category visibility updated');
+        return response.data;
+    } catch (error: any) {
+        dispatch({ type: types.TOGGLE_LOCATION_SUB_CATEGORY_MAPPING_FAILURE, payload: error?.response?.data?.message || 'Failed to toggle sub category mapping' });
+        toastUnlessGlobal(error, 'Failed to toggle sub category mapping');
+        throw error;
+    }
+};
+
+/** GET /admin/locations/city/{city} — stored as `byCity` keyed by the requested city. */
+export const getLocationsByCity = (city: string) => async (dispatch: any) => {
+    dispatch({ type: types.GET_LOCATIONS_BY_CITY, meta: { city } });
+    try {
+        const response = await fetchLocationsByCityApi(city);
+        const rows = response.data?.response ?? response.data;
+        const list = Array.isArray(rows) ? rows : [];
+        dispatch({ type: types.GET_LOCATIONS_BY_CITY_SUCCESS, payload: list, meta: { city } });
+        return list;
+    } catch (error: any) {
+        dispatch({ type: types.GET_LOCATIONS_BY_CITY_FAILURE, payload: error?.response?.data?.message || 'Failed to fetch locations for city', meta: { city } });
+        toastUnlessGlobal(error, 'Failed to fetch locations for city');
+        return [];
     }
 };

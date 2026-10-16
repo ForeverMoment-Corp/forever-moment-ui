@@ -5,17 +5,56 @@ import { EditableStatusBadge } from '@/components/common/EditableStatusBadge';
 import { Cell, FieldGrid, FieldLabel, SectionLabel } from '@/components/common/DetailsLayout';
 import { TabFooter } from '@/components/common/TabFooter';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { Modal } from '@/components/common/Modal';
+import { FolderInput } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { cleanSlugInput, slugError } from '@/utils/slug';
 import type { SubCategoryType } from './SubCategory';
 
 interface SubCategoryDetailsProps {
     subCategory: SubCategoryType;
     categories: any[];
     updateSubCategory: (id: number, data: any) => Promise<any>;
+    /** PUT /admin/subcategories/{id}/associate/{categoryId}; rejects on failure. */
+    onMoveToCategory?: (id: number, categoryId: number) => Promise<any>;
     onDirtyChange?: (isDirty: boolean, changes: any[]) => void;
 }
 
-export const SubCategoryDetails = ({ subCategory, categories, updateSubCategory, onDirtyChange }: SubCategoryDetailsProps) => {
+export const SubCategoryDetails = ({ subCategory, categories, updateSubCategory, onMoveToCategory, onDirtyChange }: SubCategoryDetailsProps) => {
     const [editingField, setEditingField] = useState<string | null>(null);
+    const [moveTarget, setMoveTarget] = useState<string>('');
+    const [confirmMove, setConfirmMove] = useState(false);
+    const [moving, setMoving] = useState(false);
+
+    // Reset the move picker when another sub-category is opened or after a move lands.
+    useEffect(() => {
+        setMoveTarget('');
+        setConfirmMove(false);
+    }, [subCategory.id, subCategory.categoryId]);
+
+    const moveOptions = useMemo(
+        () => (categories || [])
+            .filter((c: any) => c.id !== subCategory.categoryId)
+            .map((c: any) => ({ label: c.name, value: String(c.id) })),
+        [categories, subCategory.categoryId]
+    );
+    const currentCategoryName = categories?.find((c: any) => c.id === subCategory.categoryId)?.name
+        || (subCategory as any).categoryName || 'no category';
+    const targetCategoryName = categories?.find((c: any) => String(c.id) === moveTarget)?.name || '';
+
+    const handleConfirmMove = async () => {
+        if (!onMoveToCategory || !moveTarget) return;
+        setMoving(true);
+        try {
+            await onMoveToCategory(subCategory.id, Number(moveTarget));
+            setConfirmMove(false);
+            setMoveTarget('');
+        } catch {
+            // the action reports the error; keep the dialog open so the user can retry or cancel
+        } finally {
+            setMoving(false);
+        }
+    };
     const [editValue, setEditValue] = useState<string>('');
     const [isSaving, setIsSaving] = useState(false);
     const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
@@ -23,6 +62,7 @@ export const SubCategoryDetails = ({ subCategory, categories, updateSubCategory,
     const fieldMapping = useMemo(() => ({
         name: 'Name',
         description: 'Description',
+        slug: 'Slug',
         isActive: 'Status',
         categoryId: 'Category'
     }), []);
@@ -51,16 +91,25 @@ export const SubCategoryDetails = ({ subCategory, categories, updateSubCategory,
     };
 
     const handleFieldUpdate = (field: keyof SubCategoryType, value: any) => {
-        setEditValue(value);
-        updateField(field, value);
+        // Slugs are kept URL-safe while typing.
+        const next = field === 'slug' ? cleanSlugInput(String(value)) : value;
+        setEditValue(next);
+        updateField(field, next);
     };
 
     const handleFinalSave = async () => {
+        const slug = (localData.slug || '').trim();
+        const problem = slugError(slug, { required: true });
+        if (problem) {
+            toast.error(`Slug: ${problem}`);
+            return;
+        }
         setIsSaving(true);
         try {
             await updateSubCategory(subCategory.id, {
                 name: localData.name,
                 description: localData.description || '',
+                slug,
                 isActive: localData.isActive,
                 categoryId: localData.categoryId
             });
@@ -187,7 +236,46 @@ export const SubCategoryDetails = ({ subCategory, categories, updateSubCategory,
                         )}
                     </div>
                 </Cell>
+
+                {/* Slug: required by the backend; the customer URL is /collection/<slug>-<id>. */}
+                <Cell full>
+                    {renderCellField('Slug', 'slug', localData.slug)}
+                    <p className="mt-1 text-[11px] text-slate-400">URL: /collection/{localData.slug || '…'}-{subCategory.id}</p>
+                </Cell>
             </FieldGrid>
+
+            {onMoveToCategory && (
+                <>
+                    <SectionLabel>Move to Category</SectionLabel>
+                    <div className="bg-slate-50 dark:bg-gray-800/50 border border-slate-200 dark:border-gray-700 rounded-xl px-3 py-3 mb-4">
+                        <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-2">
+                            Currently under <span className="font-semibold text-slate-700 dark:text-slate-200">{currentCategoryName}</span>.
+                            Moving applies immediately and does not touch unsaved edits above.
+                        </p>
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                            <div className="flex-1 min-w-0">
+                                <Dropdown
+                                    label=""
+                                    options={moveOptions}
+                                    value={moveTarget}
+                                    onChange={(val) => setMoveTarget(val)}
+                                    placeholder={moveOptions.length ? 'Select target category' : 'No other categories'}
+                                    searchable={true}
+                                    disabled={moving || moveOptions.length === 0}
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setConfirmMove(true)}
+                                disabled={!moveTarget || moving}
+                                className="h-8 flex items-center justify-center gap-1.5 text-[13px] font-semibold px-3 rounded-lg whitespace-nowrap text-white bg-[var(--accent)] hover:opacity-90 transition-all disabled:opacity-50 disabled:pointer-events-none"
+                            >
+                                <FolderInput size={14} /> Move
+                            </button>
+                        </div>
+                    </div>
+                </>
+            )}
 
             <SectionLabel>Description</SectionLabel>
             <div className="group bg-slate-50 dark:bg-gray-800/50 border border-slate-200 dark:border-gray-700 rounded-xl px-3 py-3">
@@ -219,6 +307,34 @@ export const SubCategoryDetails = ({ subCategory, categories, updateSubCategory,
                 onSave={handleFinalSave}
                 onDiscard={handleDiscard}
                 changes={changes}
+            />
+
+            <Modal
+                isOpen={confirmMove}
+                onClose={() => !moving && setConfirmMove(false)}
+                title="Move Sub Category"
+                description={`Move "${subCategory.name}" from ${currentCategoryName} to ${targetCategoryName}? It will be listed under the new category right away.`}
+                icon={FolderInput}
+                variant="warning"
+                className="sm:max-w-lg"
+                footer={
+                    <>
+                        <button
+                            onClick={() => setConfirmMove(false)}
+                            disabled={moving}
+                            className="flex-1 py-3 px-3 rounded-xl bg-slate-100 dark:bg-gray-800 text-[14px] font-bold text-slate-600 dark:text-slate-300 transition-all hover:bg-slate-200 dark:hover:bg-gray-700 active:scale-[0.98] disabled:opacity-60"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            onClick={handleConfirmMove}
+                            disabled={moving}
+                            className="flex-1 py-3 px-3 rounded-xl bg-[var(--accent)] text-[14px] font-bold text-white shadow-sm transition-all hover:opacity-90 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.98] disabled:opacity-60"
+                        >
+                            {moving ? 'Moving...' : 'Move'}
+                        </button>
+                    </>
+                }
             />
         </div>
     );

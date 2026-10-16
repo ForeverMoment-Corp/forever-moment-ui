@@ -16,7 +16,11 @@ import {
     toggleSubCategoryMediaActive,
     setPrimarySubCategoryMedia,
     uploadSubCategoryMedia,
-    resetStatus
+    resetStatus,
+    reorderSubCategory,
+    moveSubCategoryToCategory,
+    getSubCategoriesByCategory,
+    findSubCategoryBySlug
 } from '@/features/subCategory/store/actions';
 import SubCategory from './components/SubCategory';
 import type { RootState } from '@/store/store';
@@ -32,6 +36,9 @@ const mapStateToProps = (state: RootState) => ({
     loadingSubCategoryLinks: state.location?.loadingSubCategoryLinks || false,
     images: state.image?.data || [],
     subCategoryMedia: state.subCategory ? (state.subCategory as any).subCategoryMedia || [] : [],
+    byCategory: state.subCategory?.byCategory || [],
+    byCategoryFor: state.subCategory?.byCategoryFor ?? null,
+    byCategoryLoading: state.subCategory?.byCategoryLoading || false,
 });
 
 const mapDispatchToProps = {
@@ -53,6 +60,10 @@ const mapDispatchToProps = {
     setPrimarySubCategoryMedia,
     uploadSubCategoryMedia,
     resetStatus,
+    reorderSubCategory,
+    moveSubCategoryToCategory,
+    getSubCategoriesByCategory,
+    findSubCategoryBySlug,
 };
 
 export default connect(mapStateToProps, mapDispatchToProps)(SubCategory);

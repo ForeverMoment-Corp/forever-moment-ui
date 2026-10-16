@@ -1,5 +1,5 @@
 import { connect } from 'react-redux';
-import { getImages, uploadImage, deleteImage, downloadImage, getImageMetadata, resetStatus, fetchImageByStorageName } from '@/features/images/store/actions';
+import { getImages, uploadImage, deleteImage, downloadImage, getImageMetadata, resetStatus, fetchImageByStorageName, batchDeleteImages, batchDownloadImages } from '@/features/images/store/actions';
 
 import Images from './components/Images';
 import type { RootState } from '@/store/store';
@@ -22,6 +22,8 @@ const mapDispatchToProps = {
     getImageMetadata,
     fetchImageByStorageName,
     resetStatus,
+    batchDeleteImages,
+    batchDownloadImages,
 };
 
 export default connect(mapStateToProps, mapDispatchToProps)(Images);

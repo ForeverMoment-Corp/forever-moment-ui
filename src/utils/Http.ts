@@ -2,7 +2,7 @@
 import axios from "axios";
 // import store from '../store/index'
 // import { authLogout } from '../modules/auth/store/actions'
-import { removeLoginSession, getLoginSession } from "./storage";
+import { removeLoginSession, getLoginSession, storage } from "./storage";
 import {
     decryptData,
     /* encryptData, */ decryptHeader,
@@ -54,7 +54,8 @@ axios.interceptors.request.use(
         // Add access token dynamically from storage for every request
         // This ensures the token is up-to-date even after login without page reload
         const token = getLoginSession("access_token");
-        if (token) {
+        // A request may set its own Authorization (logout sends the refresh token); keep it.
+        if (token && !config.headers?.Authorization) {
             (config.headers as any).accessToken = token;
             // Add Authorization header for JWT standard compliance
             config.headers.Authorization = `Bearer ${token}`;
@@ -155,15 +156,18 @@ axios.interceptors.response.use(
         const finalMessage = data?.message || "An unexpected error occurred.";
 
         // Handle global redirects for Auth failures
-        if (status === 401) {
-            removeLoginSession("access_token");
-            location.href = "/unauthorized?redirect=true";
-        } else if (
-            status === 412 ||
-            (status === 403 && finalMessage !== "You do not have permission. Please contact admin!")
-        ) {
-            removeLoginSession("access_token");
-            location.href = "/denied?redirect=true";
+        // Session expired / revoked: clear everything and go to the login page (this used to send the
+        // browser to /unauthorized and /denied, which don't exist, so admins saw the 404 page).
+        // Auth calls are skipped: a wrong password on /auth/login is a 401 the form shows itself.
+        const isAuthCall = /(^|\/)auth\//.test(String(error.config?.url || ""));
+        if (status === 401 && !isAuthCall) {
+            storage.clearAll();
+            removeLoginSession("refresh_token");
+            if (!location.pathname.startsWith("/login")) location.href = "/login";
+        } else if (status === 403 || status === 412) {
+            import("react-hot-toast").then(({ default: toast }) => {
+                toast.error(finalMessage || "You do not have permission for this action.", { id: `global-error-${status}` });
+            });
         } else if (status === 404 || status === 405 || status === 409 || status === 413 || status === 415 || status >= 500) {
             // Ensure a toast is always shown globally for these server/business errors
             // Note: If components also throw a toast, it may duplicate, but this guarantees 100% coverage

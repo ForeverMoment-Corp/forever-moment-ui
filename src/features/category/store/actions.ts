@@ -74,10 +74,14 @@ export const deleteCategory = (id: number) => async (dispatch: any) => {
     }
 };
 
-export const updateCategory = (id: number, data: any) => async (dispatch: any) => {
+export const updateCategory = (id: number, data: any) => async (dispatch: any, getState: any) => {
     dispatch({ type: types.UPDATE_CATEGORY });
     try {
-        const response = await updateCategoryApi(id, data);
+        // Saves that don't edit the slug (status badge, inline edits) keep the stored one.
+        const list = getState()?.category?.data;
+        const items = Array.isArray(list) ? list : Array.isArray(list?.content) ? list.content : [];
+        const storedSlug = items.find((c: any) => c?.id === id)?.slug;
+        const response = await updateCategoryApi(id, data?.slug ? data : { ...data, slug: storedSlug || data?.slug });
         dispatch({
             type: types.UPDATE_CATEGORY_SUCCESS,
             payload: response.data,

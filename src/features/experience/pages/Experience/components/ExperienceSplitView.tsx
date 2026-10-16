@@ -1,5 +1,5 @@
 import { useMemo, useCallback } from 'react';
-import { Sparkles, CheckCircle2, Star, BarChart2 } from 'lucide-react';
+import { Sparkles, CheckCircle2, Star, BarChart2, Filter, X } from 'lucide-react';
 import { getExperienceTabs } from './ExperienceDetails';
 import { EditableStatusBadge } from '@/components/common/EditableStatusBadge';
 import { EditableFeatureBadge } from '@/components/common/EditableFeatureBadge';
@@ -7,6 +7,7 @@ import { RowActions } from '@/components/common/RowActions';
 import { cn } from '@/utils/cn';
 import { CrudSplitViewLayout } from '@/components/common/CrudSplitViewLayout';
 import { StatsRow } from '@/components/common/StatsRow';
+import { Dropdown } from '@/components/common/Dropdown';
 import { TABS, ITEM_ID_PREFIX } from '@/config/constants';
 import type { ExperienceType } from './Experience';
 
@@ -24,7 +25,11 @@ interface ExperienceSplitViewProps {
     toggleCancellationPolicy: (experienceId: number, policyId: number, isAssociate: boolean) => Promise<any>;
     toggleInclusion: (experienceId: number, inclusionId: number, isAssociate: boolean) => Promise<any>;
     updateExperience: (id: number, data: any) => Promise<any>;
-    handleDragReorder: (newOrder: ExperienceType[], activeId: string | number, overId: string | number) => void;
+    /** Omitted while a server-side filter is active (drag reorder disabled). */
+    handleDragReorder?: (newOrder: ExperienceType[], activeId: string | number, overId: string | number) => void;
+    /** Server-side sub-category filter (null = all). Renders the filter toolbar when the handler is given. */
+    subCategoryFilter?: number | null;
+    onSubCategoryFilterChange?: (subCategoryId: number | null) => void;
     locations: any[];
     onAssociateLocation: (experienceId: number, locationId: number, data: any) => void;
     onUpdateLocation: (experienceId: number, locationId: number, data: any) => void;
@@ -110,6 +115,8 @@ export const ExperienceSplitView = ({
     promotionsLoading,
     getExperiencePromotions,
     togglePromotion,
+    subCategoryFilter = null,
+    onSubCategoryFilterChange,
 }: ExperienceSplitViewProps) => {
 
     const columns = [
@@ -373,8 +380,49 @@ export const ExperienceSplitView = ({
             },
         ];
 
-        return <StatsRow stats={cards} />;
-    }, [experiences]);
+        const subCategoryOptions = [
+            { value: 'all', label: 'All sub-categories' },
+            ...(subCategories || []).map((sc: any) => ({ value: String(sc.id), label: sc.name || `Sub-category #${sc.id}` })),
+        ];
+        const activeSubCategory = subCategoryFilter != null
+            ? (subCategories || []).find((sc: any) => Number(sc.id) === Number(subCategoryFilter))
+            : null;
+
+        return (
+            <>
+                <StatsRow stats={cards} />
+                {onSubCategoryFilterChange && (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                        <span className="flex items-center gap-1.5 text-[12px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                            <Filter size={13} /> Sub category
+                        </span>
+                        <Dropdown
+                            options={subCategoryOptions}
+                            value={subCategoryFilter != null ? String(subCategoryFilter) : 'all'}
+                            onChange={(value) => onSubCategoryFilterChange(value && value !== 'all' ? Number(value) : null)}
+                            placeholder="All sub-categories"
+                            searchPlaceholder="Search sub-categories…"
+                            className="w-full sm:w-64"
+                        />
+                        {subCategoryFilter != null && (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => onSubCategoryFilterChange(null)}
+                                    className="flex items-center justify-center gap-1 text-[13px] font-medium px-3 py-1.5 rounded-lg whitespace-nowrap transition-all border border-slate-200 bg-white text-slate-700 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-300 hover:border-[var(--accent)] hover:text-[var(--accent)] hover:bg-[var(--accent-light)]"
+                                >
+                                    <X size={13} /> Clear
+                                </button>
+                                <span className="text-[12px] text-slate-400 dark:text-slate-500">
+                                    Showing {activeSubCategory?.name || 'selected sub-category'} only · drag to reorder is disabled while filtered
+                                </span>
+                            </>
+                        )}
+                    </div>
+                )}
+            </>
+        );
+    }, [experiences, subCategories, subCategoryFilter, onSubCategoryFilterChange]);
 
     return (
         <CrudSplitViewLayout

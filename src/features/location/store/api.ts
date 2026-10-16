@@ -43,3 +43,18 @@ export const fetchLocationSubCategoriesApi = async (locationId: number) => {
 export const fetchLocationCategoriesApi = async (locationId: number) => {
     return await axios.get(`/admin/locations/${locationId}/categories`);
 };
+
+/** PATCH /admin/locations/{locationId}/categories/{mapperId}/toggle — mapperId is the junction row `id`. */
+export const toggleLocationCategoryMappingApi = async (locationId: number, mapperId: number) => {
+    return await axios.patch(`/admin/locations/${locationId}/categories/${mapperId}/toggle`);
+};
+
+/** PATCH /admin/locations/{locationId}/subcategories/{mapperId}/toggle — mapperId is the junction row `id`. */
+export const toggleLocationSubCategoryMappingApi = async (locationId: number, mapperId: number) => {
+    return await axios.patch(`/admin/locations/${locationId}/subcategories/${mapperId}/toggle`);
+};
+
+/** GET /admin/locations/city/{city} */
+export const fetchLocationsByCityApi = async (city: string) => {
+    return await axios.get(`/admin/locations/city/${encodeURIComponent(city)}`);
+};

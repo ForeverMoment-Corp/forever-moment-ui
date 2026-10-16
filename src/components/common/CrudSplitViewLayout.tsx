@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 
 import { DataTable } from '@/components/common/DataTable';
 import { SearchBar } from '@/components/common/SearchBar';
-import { Plus, X, ChevronLeft } from 'lucide-react';
+import { Plus, X, ChevronLeft, Loader2 } from 'lucide-react';
 import { Filter } from '@/components/common/Filter';
 import type { FilterCategory } from '@/components/common/Filter';
 import { Tabs } from '@/components/common/Tabs';
@@ -51,6 +51,8 @@ export interface CrudSplitViewLayoutProps<T> {
     renderCustomDetailsHeader?: (item: T) => React.ReactNode;
     detailsPanelClassName?: string;
     renderStatsRow?: () => React.ReactNode;
+    /** Real (server) pagination, shown at the end of the list: replaces the table footer and sits under the split-view list. */
+    renderPagination?: () => React.ReactNode;
 }
 
 export function CrudSplitViewLayout<T>({
@@ -74,7 +76,8 @@ export function CrudSplitViewLayout<T>({
     emptyStateIcon = "📝",
     renderCustomDetailsHeader,
     detailsPanelClassName,
-    renderStatsRow
+    renderStatsRow,
+    renderPagination
 }: CrudSplitViewLayoutProps<T>) {
     const defaultTab = tabs.length > 0 ? tabs[0].id : "";
     const [tab, setTab] = useState(defaultTab);
@@ -149,6 +152,21 @@ export function CrudSplitViewLayout<T>({
         }
     };
 
+    // Server-paged lists keep the old rows while the next page loads; dim them and show a spinner.
+    const pageLoading = !!renderPagination && !!loading && !!data && data.length > 0;
+    const pageLoadingOverlay = pageLoading && (
+        <div
+            role="status"
+            aria-live="polite"
+            className="absolute inset-0 z-10 flex items-start justify-center pt-16 bg-white/60 dark:bg-gray-900/60 backdrop-blur-[1px]"
+        >
+            <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3.5 py-1.5 text-[12.5px] font-medium text-slate-600 dark:text-slate-300 shadow-sm">
+                <Loader2 size={15} className="animate-spin text-[var(--accent)]" />
+                Loading…
+            </span>
+        </div>
+    );
+
     const renderFullTable = () => {
         const pluralName = resourceNamePlural || resourceName + 's';
         return (
@@ -212,8 +230,10 @@ export function CrudSplitViewLayout<T>({
 
                     {/* Table Card */}
                     <div
-                        className="bg-white dark:bg-gray-900 md:rounded-lg rounded-lg overflow-hidden flex flex-col min-h-0 md:border border-slate-200 dark:border-gray-800 md:shadow-sm"
+                        className="relative bg-white dark:bg-gray-900 md:rounded-lg rounded-lg overflow-hidden flex flex-col min-h-0 md:border border-slate-200 dark:border-gray-800 md:shadow-sm"
+                        aria-busy={pageLoading || undefined}
                     >
+                        {pageLoadingOverlay}
                         {/* Desktop Table View */}
                         <div className="hidden md:flex md:flex-col flex-1 min-h-0">
                             <DataTable
@@ -252,7 +272,11 @@ export function CrudSplitViewLayout<T>({
                         </div>
 
                         {/* Table Footer with Pagination */}
-                        {!loading && data && data.length > 0 && (
+                        {renderPagination ? (
+                            <div className="shrink-0 px-3 py-1.5 border-t border-slate-200 dark:border-gray-800 bg-slate-50 dark:bg-gray-800/50">
+                                {renderPagination()}
+                            </div>
+                        ) : !loading && data && data.length > 0 && (
                             <div
                                 className="shrink-0 flex flex-col sm:flex-row items-center justify-between px-3 py-1 text-[12px] gap-2 border-t border-slate-200 dark:border-gray-800 bg-slate-50 dark:bg-gray-800/50 text-slate-500 dark:text-slate-400"
                             >
@@ -348,7 +372,8 @@ export function CrudSplitViewLayout<T>({
                     </div>
 
                     {/* List */}
-                    <div className="flex-1 overflow-y-auto py-1 px-1.5 scrollbar-thin">
+                    <div className="relative flex-1 overflow-y-auto py-1 px-1.5 scrollbar-thin" aria-busy={pageLoading || undefined}>
+                        {pageLoadingOverlay}
                         {filtered.length === 0 && !loading && (
                             <div className="text-center py-10 px-5 text-slate-400">
                                 <div className="text-3xl mb-2 opacity-40">{emptyStateIcon}</div>
@@ -364,6 +389,11 @@ export function CrudSplitViewLayout<T>({
                             );
                         })}
                     </div>
+                    {renderPagination && (
+                        <div className="shrink-0 px-2 py-1.5 border-t border-slate-200 dark:border-gray-800 bg-slate-50 dark:bg-gray-800/50">
+                            {renderPagination()}
+                        </div>
+                    )}
                 </div>
 
                 {/* ── Detail Panel ── */}

@@ -1,5 +1,5 @@
 import { connect } from 'react-redux';
-import { getUsersData, createUser, updateUser, deleteUser, resetStatus } from '../../store/actions';
+import { getUsersData, createUser, updateUser, deleteUser, deleteAccount, resetStatus } from '../../store/actions';
 import { getRolesData } from '@/features/roles/store/actions';
 import Users from './components/Users';
 
@@ -17,6 +17,7 @@ const mapDispatchToProps = {
     createUser,
     updateUser,
     deleteUser,
+    deleteAccount,
     resetStatus,
 };
 
