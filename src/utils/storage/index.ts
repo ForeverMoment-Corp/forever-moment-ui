@@ -1,3 +1,5 @@
+import { STORAGE_PREFIX } from '@/config/brand';
+
 export const generateUniqueSessionID = function () {
     const arr = new Uint32Array(1);
     crypto.getRandomValues(arr);
@@ -43,7 +45,6 @@ export function deleteCookie(name: string) {
     setCookie(name, "", -1, "");
 }
 
-const STORAGE_PREFIX = 'forever_moment_';
 
 export const storage = {
     getToken: () => {

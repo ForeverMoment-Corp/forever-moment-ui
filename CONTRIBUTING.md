@@ -1,4 +1,4 @@
-# Contributing to Forever Moment UI
+# Contributing to DecEvent UI
 
 ## Getting Started
 

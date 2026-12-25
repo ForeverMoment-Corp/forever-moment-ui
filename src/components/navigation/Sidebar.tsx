@@ -5,6 +5,7 @@ import { logout } from '@/features/auth/store/actions';
 import { LogoutModal } from '@/features/auth/pages/Login/components/LogoutModal';
 import { sidebarItems, type SidebarItem } from '@/config/menu';
 import { ADMIN_CONFIG } from '@/config/constants';
+import { BRAND } from '@/config/brand';
 import {
     ChevronRight,
     ChevronLeft,
@@ -160,7 +161,7 @@ const Sidebar = ({ isOpen, onToggle }: SidebarProps) => {
                 <div className='h-12 flex items-center px-3 border-b border-gray-200 dark:border-gray-800 shrink-0'>
                     <div className={cn('flex items-center gap-2 overflow-hidden', isCollapsed && 'justify-center w-full')}>
                         <div className='h-8 w-8 rounded flex items-center justify-center shrink-0' style={{ background: 'var(--accent)' }}>
-                            <span className='text-white font-bold text-lg'>F</span>
+                            <span className='text-white font-bold text-lg'>{BRAND.initial}</span>
                         </div>
                         {(!isCollapsed || isOpen) && (
                             <div className='flex flex-col md:block'>

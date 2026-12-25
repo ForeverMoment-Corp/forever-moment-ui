@@ -7,7 +7,7 @@ export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED';
 
 export const PAYMENT_STATUSES: PaymentStatus[] = ['PENDING', 'SUCCESS', 'FAILED'];
 
-/** PaymentResponse from moment-forever-payment. */
+/** PaymentResponse from the payment service. */
 export interface Payment {
     id: number;
     bookingId: string;

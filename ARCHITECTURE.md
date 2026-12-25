@@ -1,6 +1,6 @@
-# Forever Moment UI - Architecture & Onboarding Guide
+# DecEvent UI - Architecture & Onboarding Guide
 
-Welcome to the Forever Moment UI project! This document provides a high-level overview of the application architecture, file structure, and development patterns to help you get up to speed quickly.
+Welcome to the DecEvent UI project! This document provides a high-level overview of the application architecture, file structure, and development patterns to help you get up to speed quickly.
 
 ## 🏗️ Architecture Overview
 

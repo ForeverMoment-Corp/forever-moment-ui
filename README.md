@@ -1,4 +1,4 @@
-# Forever Moment UI
+# DecEvent UI
 
 A React + TypeScript + Vite project structured for scalability and maintainability.
 

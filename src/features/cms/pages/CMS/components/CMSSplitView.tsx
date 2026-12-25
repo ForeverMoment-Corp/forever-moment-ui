@@ -3,6 +3,7 @@ import { CrudSplitViewLayout } from '@/components/common/CrudSplitViewLayout';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Layout, Image, Clock, CheckCircle, Eye, Plus, FileText, Globe, MoveUpRight, Settings, History } from 'lucide-react';
 import { cn } from '@/utils/cn';
+import { BRAND } from '@/config/brand';
 
 interface CMSSplitViewProps {
     pages: any[];
@@ -108,7 +109,7 @@ export const CMSSplitView: React.FC<CMSSplitViewProps> = ({
                     <div className="flex justify-between items-start">
                         <div className="space-y-1">
                             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">SEO Title</p>
-                            <h3 className="text-[15px] font-black text-slate-900 dark:text-white">{item.title} | ForeverMoment</h3>
+                            <h3 className="text-[15px] font-black text-slate-900 dark:text-white">{item.title} | {BRAND.name}</h3>
                         </div>
                         <Globe size={18} className="text-slate-400" />
                     </div>

@@ -15,7 +15,7 @@ export interface BookingAddon {
     free?: boolean;
 }
 
-/** BookingResponse from forever-moment-booking. */
+/** BookingResponse from the booking service. */
 export interface Booking {
     bookingId: string;
     bookingDate: string | null;

@@ -2,6 +2,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { LoginForm } from './LoginForm';
 import loginCover from '@/assets/login-cover.jpg';
 import { ADMIN_CONFIG } from '@/config/constants';
+import { BRAND } from '@/config/brand';
 import '../../css/styles.scss';
 
 interface LoginProps {
@@ -35,7 +36,7 @@ const Login = ({ loading, error, login }: LoginProps) => {
                 <div className="coverOverlay"></div>
 
                 <div className="brandMark">
-                    <span className="brandLogo">F</span>
+                    <span className="brandLogo">{BRAND.initial}</span>
                     <span className="brandName">{ADMIN_CONFIG.name}</span>
                 </div>
 
@@ -60,7 +61,7 @@ const Login = ({ loading, error, login }: LoginProps) => {
             {/* RIGHT PANEL */}
             <div className="rightPanel">
                 <div className="mobileBrand">
-                    <span className="brandLogo">F</span>
+                    <span className="brandLogo">{BRAND.initial}</span>
                     <span className="brandName">{ADMIN_CONFIG.name}</span>
                 </div>
                 <div className="formCard">
@@ -70,7 +71,7 @@ const Login = ({ loading, error, login }: LoginProps) => {
                         onSubmit={handleLogin}
                     />
                 </div>
-                <p className="rightFooter">© {new Date().getFullYear()} Forever Moment. All rights reserved.</p>
+                <p className="rightFooter">© {new Date().getFullYear()} {BRAND.name}. All rights reserved.</p>
             </div>
         </div>
     );

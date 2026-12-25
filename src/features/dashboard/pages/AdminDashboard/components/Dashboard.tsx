@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BRAND } from '@/config/brand';
 import {
     AlertTriangle,
     Ban,
@@ -119,7 +120,7 @@ const Dashboard = () => {
                 </p>
                 <h1 className='text-3xl font-bold text-gray-900 dark:text-white mt-1'>{firstName} 👋</h1>
                 <p className='text-sm text-slate-500 dark:text-slate-400 mt-1'>
-                    Here's what's happening with Forever Moment today.
+                    Here's what's happening with {BRAND.name} today.
                 </p>
             </div>
 

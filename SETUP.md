@@ -1,6 +1,6 @@
 # Team Setup Guide (Windows & macOS)
 
-This document outlines the steps to set up the **Forever Moment UI** project on both Windows and macOS systems.
+This document outlines the steps to set up the **DecEvent UI** project on both Windows and macOS systems.
 
 **Required Versions:**
 

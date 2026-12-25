@@ -1,5 +1,8 @@
+import { BRAND } from './brand';
+
 export const ADMIN_CONFIG = {
-    name: 'Forever Moment Admin',
+    // Brand name comes from env; see src/config/brand.ts.
+    name: `${BRAND.name} Admin`,
     logo: '/logo.png',
     version: '1.0.0',
 };

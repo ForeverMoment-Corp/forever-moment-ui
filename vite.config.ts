@@ -14,7 +14,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target:'https://api.15.134.55.225.nip.io',
+        target: 'https://api.dev.decevent.com',
         changeOrigin: true,
         secure: false,
       },
